@@ -1,8 +1,21 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
     <ProjectReference Include="..\..\..\BuildingBlocks\EBank.BuildingBlocks\EBank.BuildingBlocks.csproj" />
     <ProjectReference Include="..\EBank.Crm.Contracts\EBank.Crm.Contracts.csproj" />
+    <ProjectReference Include="..\..\Kyc\EBank.Kyc.Contracts\EBank.Kyc.Contracts.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="EBank.Crm.Tests" />
   </ItemGroup>
 
   <PropertyGroup>
