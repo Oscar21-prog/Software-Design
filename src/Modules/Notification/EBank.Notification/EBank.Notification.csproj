@@ -5,10 +5,14 @@
     <ProjectReference Include="..\EBank.Notification.Contracts\EBank.Notification.Contracts.csproj" />
     <ProjectReference Include="..\..\Crm\EBank.Crm.Contracts\EBank.Crm.Contracts.csproj" />
     <ProjectReference Include="..\..\Kyc\EBank.Kyc.Contracts\EBank.Kyc.Contracts.csproj" />
+    <ProjectReference Include="..\..\Cbs\EBank.Cbs.Contracts\EBank.Cbs.Contracts.csproj" />
+    <ProjectReference Include="..\..\Cards\EBank.Cards.Contracts\EBank.Cards.Contracts.csproj" />
+    <ProjectReference Include="..\..\Loans\EBank.Loans.Contracts\EBank.Loans.Contracts.csproj" />
+    <ProjectReference Include="..\..\Aml\EBank.Aml.Contracts\EBank.Aml.Contracts.csproj" />
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.*" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.3" />
   </ItemGroup>
 
   <PropertyGroup>
