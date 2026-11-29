@@ -76,3 +76,29 @@
 - **Deviation from spec:** no
 - **Author / date:** Jaime de Luiz, 2026-11-22
 
+---
+
+## D-009 — Authentication Handshake & Neutral Error Messaging
+- **Spec reference:** §7.5.3, §8.5.6 (F6), §8.10.4
+- **Problem:** How to guard against username enumeration during login while allowing CBS to conduct SCA verification.
+- **Decision:** CBS delegates credential verification to CRM (`ICrmInternalApi.AuthenticateUserAsync`). Both non-existent emails and bad passwords return 401 `INVALID_CREDENTIALS` from CRM, and CBS returns the exact same neutral error message. Locked accounts (5 failed attempts within 15 mins) return 403 `USER_LOCKED`.
+- **Deviation from spec:** no
+- **Author / date:** Víctor Castañeda / Jaime de Luiz, 2026-11-29
+
+---
+
+## D-010 — Asynchronous Customer Activation for CBS Account Opening
+- **Spec reference:** §7.5.1, §8.5.1, CBS-01
+- **Problem:** CBS needs to know when an onboarded customer is permitted to open bank accounts without querying CRM synchronously every time.
+- **Decision:** CBS maintains an isolated `CustomerReplica` table populated by consuming `CustomerActivatedEvent` and updated via `CustomerStatusChangedEvent`. Accounts can only be opened when the replica reflects `ACTIVE` status.
+- **Deviation from spec:** no
+- **Author / date:** Víctor Castañeda / Jaime de Luiz, 2026-11-29
+
+---
+
+## D-011 — Decoupled Phased Rollout via Stubs
+- **Spec reference:** §3.1, §8.10.4
+- **Problem:** During concurrent development of modules across multiple weeks, one module's host registration can fail if another module has not yet registered its internal API.
+- **Decision:** Dependent modules register temporary fallback stubs with `TryAddScoped` returning 503 `SERVICE_UNAVAILABLE`. As soon as the real module registers its service, the real implementation seamlessly overrides the stub.
+- **Deviation from spec:** no
+- **Author / date:** Víctor Castañeda / Óscar Marín / Jaime de Luiz, 2026-11-29
