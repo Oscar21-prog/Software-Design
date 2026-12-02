@@ -1,3 +1,7 @@
+using EBank.Loans.Api;
+using EBank.Loans.Application;
+using EBank.Loans.Infrastructure;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -7,7 +11,14 @@ public static class LoansModuleExtensions
 {
     public static IServiceCollection AddLoansModule(this IServiceCollection services, IConfiguration configuration)
     {
-        // TODO: Registrar DbContext (esquema 'loans'), servicios y consumidores de eventos
+        var connectionString = configuration.GetConnectionString("DefaultConnection")
+            ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection is missing");
+        services.AddDbContext<LoansDbContext>(options =>
+            options.UseNpgsql(connectionString,
+                npgsql => npgsql.MigrationsHistoryTable("__EFMigrationsHistory", "loans")));
+        services.AddScoped<ILoansRepository, EfLoansRepository>();
+        services.AddScoped<LoanApplicationService>();
+        services.AddControllers().AddApplicationPart(typeof(LoansModuleExtensions).Assembly);
         return services;
     }
 }

@@ -1,3 +1,7 @@
+using EBank.Cards.Api;
+using EBank.Cards.Application;
+using EBank.Cards.Infrastructure;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -7,7 +11,15 @@ public static class CardsModuleExtensions
 {
     public static IServiceCollection AddCardsModule(this IServiceCollection services, IConfiguration configuration)
     {
-        // TODO: Registrar DbContext (esquema 'cards'), servicios y consumidores de eventos
+        var connectionString = configuration.GetConnectionString("DefaultConnection")
+            ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection is missing");
+        services.AddDbContext<CardsDbContext>(options =>
+            options.UseNpgsql(connectionString,
+                npgsql => npgsql.MigrationsHistoryTable("__EFMigrationsHistory", "cards")));
+        services.AddScoped<ICardsRepository, EfCardsRepository>();
+        services.AddScoped<CardService>();
+        services.AddSingleton(new CardPanGenerator(configuration["Cards:PanEncryptionKey"]));
+        services.AddControllers().AddApplicationPart(typeof(CardsModuleExtensions).Assembly);
         return services;
     }
 }
