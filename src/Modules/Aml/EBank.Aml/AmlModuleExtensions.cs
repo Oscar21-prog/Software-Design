@@ -1,3 +1,11 @@
+using EBank.Aml.Application;
+using EBank.Aml.Contracts.Internal;
+using EBank.Aml.Infrastructure;
+using EBank.BuildingBlocks.Events;
+using EBank.Cbs.Contracts.Events;
+using EBank.Crm.Contracts.Events;
+using EBank.Kyc.Contracts.Events;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -7,7 +15,22 @@ public static class AmlModuleExtensions
 {
     public static IServiceCollection AddAmlModule(this IServiceCollection services, IConfiguration configuration)
     {
-        // TODO: Registrar DbContext (esquema 'aml'), servicios y consumidores de eventos
+        var connString = configuration.GetConnectionString("DefaultConnection");
+        services.AddDbContext<AmlDbContext>(options =>
+            options.UseNpgsql(connString, npgsql => npgsql.MigrationsHistoryTable("__EFMigrationsHistory", "aml")));
+
+        services.AddScoped<IAmlRepository, EfAmlRepository>();
+        services.AddScoped<IAmlInternalApi, AmlScreeningService>();
+        services.AddScoped<AmlAuditService>();
+
+        // Event consumers (spec §11.8.3)
+        services.AddScoped<IIntegrationEventHandler<TransactionCompletedEvent>, TransactionCompletedHandler>();
+        services.AddScoped<IIntegrationEventHandler<AmlScreeningFailedEvent>, AmlScreeningFailedHandler>();
+        services.AddScoped<IIntegrationEventHandler<KycApprovedEvent>, KycApprovedHandler>();
+        services.AddScoped<IIntegrationEventHandler<KycRejectedEvent>, KycRejectedHandler>();
+        services.AddScoped<IIntegrationEventHandler<CustomerActivatedEvent>, CustomerActivatedHandler>();
+
+        services.AddControllers().AddApplicationPart(typeof(AmlModuleExtensions).Assembly);
         return services;
     }
 }

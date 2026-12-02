@@ -3,22 +3,8 @@ using EBank.BuildingBlocks.Events;
 
 namespace EBank.Aml.Contracts.Events;
 
-public sealed record ScreeningRequestedEvent(
-    Guid ScreeningId,
-    Guid CaseId,
-    Guid CustomerId,
-    string PartyRole,
-    string SubjectType,
-    string Name,
-    DateOnly? BirthDate,
-    string? PersonalCode,
-    string? RegistrationNumber,
-    string CountryCode
-) : IIntegrationEvent
-{
-    public static string EventType => "SCREENING_REQUESTED";
-    Guid? IIntegrationEvent.CustomerId => CustomerId;
-}
+// Note: SCREENING_REQUESTED is published by KYC (EBank.Kyc.Contracts.Events.ScreeningRequestedEvent)
+// and consumed by AML (spec §3.5, §6.10.3, §11.8.3).
 
 public sealed record WatchlistMatchDetail(
     WatchlistType ListType,

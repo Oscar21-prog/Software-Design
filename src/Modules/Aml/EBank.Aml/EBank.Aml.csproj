@@ -3,6 +3,21 @@
   <ItemGroup>
     <ProjectReference Include="..\..\..\BuildingBlocks\EBank.BuildingBlocks\EBank.BuildingBlocks.csproj" />
     <ProjectReference Include="..\EBank.Aml.Contracts\EBank.Aml.Contracts.csproj" />
+    <ProjectReference Include="..\..\Cbs\EBank.Cbs.Contracts\EBank.Cbs.Contracts.csproj" />
+    <ProjectReference Include="..\..\Crm\EBank.Crm.Contracts\EBank.Crm.Contracts.csproj" />
+    <ProjectReference Include="..\..\Kyc\EBank.Kyc.Contracts\EBank.Kyc.Contracts.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="EBank.Aml.Tests" />
   </ItemGroup>
 
   <PropertyGroup>
