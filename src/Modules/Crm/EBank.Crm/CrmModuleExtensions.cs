@@ -20,6 +20,9 @@ public static class CrmModuleExtensions
         services.AddSingleton<PasswordService>();
         services.AddScoped<RegistrationService>();
         services.AddScoped<CustomerStatusService>();
+        services.AddScoped<ProfileService>();
+        services.AddScoped<CompanyService>();
+        services.AddScoped<GdprService>();
         services.AddScoped<ICrmInternalApi, CrmInternalApi>();
 
         // Event consumers

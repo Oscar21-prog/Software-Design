@@ -78,12 +78,36 @@ public sealed class CrmInternalApi(
         );
     }
 
-    public Task<IReadOnlyList<CompanyRepresentativeResponse>> GetCompanyRepresentativesAsync(
+    public async Task<IReadOnlyList<CompanyRepresentativeResponse>> GetCompanyRepresentativesAsync(
         Guid companyCustomerId,
         CancellationToken ct = default)
     {
-        // For individual customers or when legal entity representation is queried
-        return Task.FromResult<IReadOnlyList<CompanyRepresentativeResponse>>([]);
+        var reps = await db.Representatives
+            .Where(r => r.CompanyCustomerId == companyCustomerId)
+            .ToListAsync(ct);
+
+        if (reps.Count == 0) return [];
+
+        var personIds = reps.Select(r => r.PersonCustomerId).Distinct().ToList();
+        var customers = await db.Customers
+            .Where(c => personIds.Contains(c.Id))
+            .ToDictionaryAsync(c => c.Id, ct);
+
+        return reps
+            .Where(r => customers.ContainsKey(r.PersonCustomerId))
+            .Select(r =>
+            {
+                var person = customers[r.PersonCustomerId];
+                return new CompanyRepresentativeResponse(
+                    r.PersonCustomerId,
+                    person.UserId,
+                    person.DisplayName,
+                    r.Role,
+                    r.ValidFrom,
+                    r.ValidTo
+                );
+            })
+            .ToList();
     }
 }
 
