@@ -34,6 +34,9 @@ public sealed class CrmTestFixture : IDisposable
     public PasswordService PasswordService { get; } = new();
     public RegistrationService Registration { get; }
     public CustomerStatusService StatusService { get; }
+    public ProfileService ProfileService { get; }
+    public CompanyService CompanyService { get; }
+    public GdprService GdprService { get; }
     public ICrmInternalApi InternalApi { get; }
 
     public CrmTestFixture()
@@ -45,6 +48,9 @@ public sealed class CrmTestFixture : IDisposable
         Db = new CrmDbContext(options);
         Registration = new RegistrationService(Db, PasswordService, Clock, Bus);
         StatusService = new CustomerStatusService(Db, Clock, Bus);
+        ProfileService = new ProfileService(Db, PasswordService, Clock, Bus);
+        CompanyService = new CompanyService(Db, Clock, Bus);
+        GdprService = new GdprService(Db, Clock, Bus);
         InternalApi = new CrmInternalApi(Db, PasswordService, Clock);
     }
 

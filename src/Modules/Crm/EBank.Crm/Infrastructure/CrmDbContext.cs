@@ -9,6 +9,10 @@ public sealed class CrmDbContext(DbContextOptions<CrmDbContext> options) : DbCon
     public DbSet<User> Users => Set<User>();
     public DbSet<Customer> Customers => Set<Customer>();
     public DbSet<PersonProfile> PersonProfiles => Set<PersonProfile>();
+    public DbSet<CompanyProfile> CompanyProfiles => Set<CompanyProfile>();
+    public DbSet<Representative> Representatives => Set<Representative>();
+    public DbSet<BeneficialOwner> BeneficialOwners => Set<BeneficialOwner>();
+    public DbSet<DataRequest> DataRequests => Set<DataRequest>();
     public DbSet<Address> Addresses => Set<Address>();
     public DbSet<Consent> Consents => Set<Consent>();
     public DbSet<RegistrationSession> RegistrationSessions => Set<RegistrationSession>();
@@ -99,6 +103,44 @@ public sealed class CrmDbContext(DbContextOptions<CrmDbContext> options) : DbCon
         {
             b.HasKey(x => x.Id);
             b.HasIndex(x => x.ProcessedAt);
+        });
+
+        modelBuilder.Entity<CompanyProfile>(b =>
+        {
+            b.HasKey(x => x.CustomerId);
+            b.Property(x => x.LegalName).HasMaxLength(200).IsRequired();
+            b.Property(x => x.RegistrationNumber).HasMaxLength(50).IsRequired();
+            b.Property(x => x.RegistrationCountry).HasMaxLength(2).IsRequired();
+            b.Property(x => x.LegalForm).HasMaxLength(50).IsRequired();
+            b.HasIndex(x => new { x.RegistrationNumber, x.RegistrationCountry }).IsUnique();
+        });
+
+        modelBuilder.Entity<Representative>(b =>
+        {
+            b.HasKey(x => x.Id);
+            b.HasIndex(x => x.CompanyCustomerId);
+            b.HasIndex(x => x.PersonCustomerId);
+            b.Property(x => x.Role).HasConversion<string>().HasMaxLength(20);
+        });
+
+        modelBuilder.Entity<BeneficialOwner>(b =>
+        {
+            b.HasKey(x => x.Id);
+            b.HasIndex(x => x.CompanyCustomerId);
+            b.Property(x => x.Name).HasMaxLength(150).IsRequired();
+            b.Property(x => x.PersonalCode).HasMaxLength(20);
+            b.Property(x => x.Country).HasMaxLength(2).IsRequired();
+            b.Property(x => x.SharePercent).HasPrecision(5, 2);
+        });
+
+        modelBuilder.Entity<DataRequest>(b =>
+        {
+            b.HasKey(x => x.Id);
+            b.HasIndex(x => x.CustomerId);
+            b.Property(x => x.Type).HasConversion<string>().HasMaxLength(20);
+            b.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            b.Property(x => x.Reason).HasMaxLength(100);
+            b.Property(x => x.FileRef).HasMaxLength(255);
         });
     }
 }

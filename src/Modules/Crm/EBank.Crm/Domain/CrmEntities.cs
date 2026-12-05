@@ -26,6 +26,7 @@ public sealed class Customer
     public string DisplayName { get; set; } = string.Empty;
     public long Version { get; set; } = 1;
     public StatusReason? StatusReason { get; set; }
+    public DateTimeOffset? ClosedAt { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
 }
@@ -91,5 +92,66 @@ public sealed class CustomerChangeLog
     public string Actor { get; set; } = string.Empty;
     public ActorType ActorType { get; set; } = ActorType.CUSTOMER;
     public DateTimeOffset CreatedAt { get; set; }
+}
+
+public sealed class CompanyProfile
+{
+    public Guid CustomerId { get; set; }
+    public string LegalName { get; set; } = string.Empty;
+    public string RegistrationNumber { get; set; } = string.Empty;
+    public string RegistrationCountry { get; set; } = string.Empty;
+    public string LegalForm { get; set; } = string.Empty;
+    public Guid CreatedByCustomerId { get; set; }
+}
+
+public sealed class Representative
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid CompanyCustomerId { get; set; }
+    public Guid PersonCustomerId { get; set; }
+    public RepRole Role { get; set; }
+    public DateOnly ValidFrom { get; set; }
+    public DateOnly? ValidTo { get; set; }
+}
+
+public sealed class BeneficialOwner
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid CompanyCustomerId { get; set; }
+    public Guid? PersonCustomerId { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string? PersonalCode { get; set; }
+    public string Country { get; set; } = string.Empty;
+    public decimal SharePercent { get; set; }
+    public DateOnly ValidFrom { get; set; }
+    public DateOnly? ValidTo { get; set; }
+}
+
+public enum DataRequestType
+{
+    EXPORT,
+    ERASURE
+}
+
+public enum DataRequestStatus
+{
+    OPEN,
+    COMPLETED,
+    REFUSED
+}
+
+public sealed class DataRequest
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid CustomerId { get; set; }
+    public DataRequestType Type { get; set; }
+    public DataRequestStatus Status { get; set; } = DataRequestStatus.OPEN;
+    public string? Reason { get; set; }
+    public DateTimeOffset? EligibleAt { get; set; }
+    public string? FileRef { get; set; }
+    public string? ExportPayloadJson { get; set; }
+    public DateTimeOffset? ExpiresAt { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset? CompletedAt { get; set; }
 }
 

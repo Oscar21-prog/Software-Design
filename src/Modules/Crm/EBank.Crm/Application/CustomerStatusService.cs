@@ -90,6 +90,7 @@ public sealed class CustomerStatusService(
                     throw new EBankException("INVALID_STATUS_TRANSITION", "Cannot close customer during onboarding.", 422);
                 customer.Status = CustomerStatus.CLOSED;
                 customer.StatusReason = request.ReasonCode;
+                customer.ClosedAt = now;
 
                 var userToClose = await db.Users.FindAsync([customer.UserId], ct);
                 if (userToClose is not null)
