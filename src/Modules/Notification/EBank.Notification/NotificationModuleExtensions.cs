@@ -24,6 +24,7 @@ public static class NotificationModuleExtensions
 
         services.AddScoped<INotificationRepository, EfNotificationRepository>();
         services.AddScoped<NotificationDispatcher>();
+        services.AddScoped<NotificationPreferencesService>();
 
         // Mock channel adapters (Spec §12.8.2)
         services.AddSingleton<INotificationChannelAdapter, MockPushAdapter>();
