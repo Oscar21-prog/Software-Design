@@ -21,7 +21,9 @@ public static class AccountingModuleExtensions
 
         services.AddScoped<EndOfDayPostingService>();
         services.AddScoped<GeneralLedgerService>();
+        services.AddHostedService<EndOfDaySchedulerHostedService>();
 
+        services.AddControllers().AddApplicationPart(typeof(AccountingModuleExtensions).Assembly);
         return services;
     }
 }

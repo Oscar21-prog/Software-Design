@@ -26,36 +26,34 @@ public static class NotificationModuleExtensions
         services.AddScoped<NotificationDispatcher>();
         services.AddScoped<NotificationPreferencesService>();
 
-        // Mock channel adapters (Spec §12.8.2)
+        // Mock channel adapters (spec §12.8.6)
         services.AddSingleton<INotificationChannelAdapter, MockPushAdapter>();
         services.AddSingleton<INotificationChannelAdapter, MockEmailAdapter>();
         services.AddSingleton<INotificationChannelAdapter, MockSmsAdapter>();
 
-        // CRM & KYC event handlers
-        services.AddScoped<IIntegrationEventHandler<CustomerRegisteredEvent>, CustomerRegisteredHandler>();
-        services.AddScoped<IIntegrationEventHandler<CustomerProfileUpdatedEvent>, CustomerProfileUpdatedHandler>();
-        services.AddScoped<IIntegrationEventHandler<ConsentChangedEvent>, ConsentChangedHandler>();
-        services.AddScoped<IIntegrationEventHandler<KycApprovedEvent>, KycApprovedHandler>();
-        services.AddScoped<IIntegrationEventHandler<KycInfoRequestedEvent>, KycInfoRequestedHandler>();
+        // Integration Event Handlers (spec §3.5 & §12.8.2)
+        services.AddScoped<NotificationEventHandlers>();
+        services.AddScoped<IIntegrationEventHandler<CustomerRegisteredEvent>>(sp => sp.GetRequiredService<NotificationEventHandlers>());
+        services.AddScoped<IIntegrationEventHandler<CustomerProfileUpdatedEvent>>(sp => sp.GetRequiredService<NotificationEventHandlers>());
+        services.AddScoped<IIntegrationEventHandler<ConsentChangedEvent>>(sp => sp.GetRequiredService<NotificationEventHandlers>());
+        services.AddScoped<IIntegrationEventHandler<KycApprovedEvent>>(sp => sp.GetRequiredService<NotificationEventHandlers>());
+        services.AddScoped<IIntegrationEventHandler<KycInfoRequestedEvent>>(sp => sp.GetRequiredService<NotificationEventHandlers>());
+        services.AddScoped<IIntegrationEventHandler<AccountOpenedEvent>>(sp => sp.GetRequiredService<NotificationEventHandlers>());
+        services.AddScoped<IIntegrationEventHandler<AccountStatusChangedEvent>>(sp => sp.GetRequiredService<NotificationEventHandlers>());
+        services.AddScoped<IIntegrationEventHandler<MandateChangedEvent>>(sp => sp.GetRequiredService<NotificationEventHandlers>());
+        services.AddScoped<IIntegrationEventHandler<PaymentPendingApprovalEvent>>(sp => sp.GetRequiredService<NotificationEventHandlers>());
+        services.AddScoped<IIntegrationEventHandler<PaymentRejectedEvent>>(sp => sp.GetRequiredService<NotificationEventHandlers>());
+        services.AddScoped<IIntegrationEventHandler<TransactionFailedEvent>>(sp => sp.GetRequiredService<NotificationEventHandlers>());
+        services.AddScoped<IIntegrationEventHandler<TransactionCompletedEvent>>(sp => sp.GetRequiredService<NotificationEventHandlers>());
+        services.AddScoped<IIntegrationEventHandler<OtpRequestedEvent>>(sp => sp.GetRequiredService<NotificationEventHandlers>());
+        services.AddScoped<IIntegrationEventHandler<NewDeviceLoginEvent>>(sp => sp.GetRequiredService<NotificationEventHandlers>());
+        services.AddScoped<IIntegrationEventHandler<TransactionRejectedEvent>>(sp => sp.GetRequiredService<NotificationEventHandlers>());
+        services.AddScoped<IIntegrationEventHandler<CardTransactionAuthorizedEvent>>(sp => sp.GetRequiredService<NotificationEventHandlers>());
+        services.AddScoped<IIntegrationEventHandler<CardBlockedEvent>>(sp => sp.GetRequiredService<NotificationEventHandlers>());
+        services.AddScoped<IIntegrationEventHandler<LoanInstallmentDueEvent>>(sp => sp.GetRequiredService<NotificationEventHandlers>());
+        services.AddScoped<IIntegrationEventHandler<LoanInstallmentMissedEvent>>(sp => sp.GetRequiredService<NotificationEventHandlers>());
 
-        // CBS event handlers
-        services.AddScoped<IIntegrationEventHandler<OtpRequestedEvent>, OtpRequestedHandler>();
-        services.AddScoped<IIntegrationEventHandler<NewDeviceLoginEvent>, NewDeviceLoginHandler>();
-        services.AddScoped<IIntegrationEventHandler<AccountOpenedEvent>, AccountOpenedHandler>();
-        services.AddScoped<IIntegrationEventHandler<AccountStatusChangedEvent>, AccountStatusChangedHandler>();
-        services.AddScoped<IIntegrationEventHandler<MandateChangedEvent>, MandateChangedHandler>();
-        services.AddScoped<IIntegrationEventHandler<PaymentPendingApprovalEvent>, PaymentPendingApprovalHandler>();
-        services.AddScoped<IIntegrationEventHandler<PaymentRejectedEvent>, PaymentRejectedHandler>();
-        services.AddScoped<IIntegrationEventHandler<TransactionCompletedEvent>, TransactionCompletedHandler>();
-        services.AddScoped<IIntegrationEventHandler<TransactionFailedEvent>, TransactionFailedHandler>();
-
-        // Cards, Loans & AML event handlers
-        services.AddScoped<IIntegrationEventHandler<CardTransactionAuthorizedEvent>, CardTransactionAuthorizedHandler>();
-        services.AddScoped<IIntegrationEventHandler<CardBlockedEvent>, CardBlockedHandler>();
-        services.AddScoped<IIntegrationEventHandler<LoanInstallmentDueEvent>, LoanInstallmentDueHandler>();
-        services.AddScoped<IIntegrationEventHandler<LoanInstallmentMissedEvent>, LoanInstallmentMissedHandler>();
-        services.AddScoped<IIntegrationEventHandler<TransactionRejectedEvent>, AmlTransactionRejectedHandler>();
-
+        services.AddControllers().AddApplicationPart(typeof(NotificationModuleExtensions).Assembly);
         return services;
     }
 }
