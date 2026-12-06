@@ -102,3 +102,12 @@
 - **Decision:** Dependent modules register temporary fallback stubs with `TryAddScoped` returning 503 `SERVICE_UNAVAILABLE`. As soon as the real module registers its service, the real implementation seamlessly overrides the stub.
 - **Deviation from spec:** no
 - **Author / date:** Víctor Castañeda / Óscar Marín / Jaime de Luiz, 2026-11-29
+
+---
+
+## D-012 — Deterministic Company Registry Mock Behavior
+- **Spec reference:** §6.5.2, §6.10.5, KYC-08
+- **Problem:** `docs/proposal.md` §4 specifies that the KYC owner defines the deterministic behavior of the mocked Company Registry adapter (`ICompanyRegistryAdapter`) for automated tests and legal-entity onboarding.
+- **Decision:** `MockCompanyRegistryAdapter` returns an `ACTIVE` company matching standard test declarations by default. Deterministic triggers are encoded in `registrationNumber`: containing `"NOTFOUND"` returns `null`, containing `"INACTIVE"` returns `IsActive = false` (failing `REGISTRY`), and containing `"MISMATCH"` returns a mismatched legal name and undeclared 50% shareholder (failing `UBO_MATCH` and triggering `RF-08` manual review).
+- **Deviation from spec:** no
+- **Author / date:** Jaime de Luiz, 2026-12-06
