@@ -275,3 +275,130 @@ public sealed class ScreeningCompletedKycHandler(
         }
     }
 }
+
+/// <summary>
+/// Spec §6.10.4 / KYC-07 / K-BR-12: Consumes SENSITIVE_DATA_CHANGED from CRM.
+/// Opens a CHANGE_REVIEW case with required documents based on changed field groups,
+/// or attaches to an existing open case if one already exists.
+/// </summary>
+public sealed class SensitiveDataChangedKycHandler(
+    KycDbContext db,
+    IClock clock,
+    IEventBus eventBus) : IIntegrationEventHandler<SensitiveDataChangedEvent>
+{
+    public async Task HandleAsync(Guid eventId, SensitiveDataChangedEvent @event, CancellationToken ct = default)
+    {
+        if (await db.Inbox.AnyAsync(i => i.EventId == eventId && i.ConsumerModule == "KYC", ct))
+            return;
+
+        var now = clock.UtcNow;
+        var today = DateOnly.FromDateTime(now.UtcDateTime);
+
+        var openCase = await db.KycCases
+            .Where(c => c.CustomerId == @event.CustomerId
+                        && c.Status != CaseStatus.APPROVED
+                        && c.Status != CaseStatus.REJECTED
+                        && c.Status != CaseStatus.EXPIRED)
+            .OrderByDescending(c => c.CreatedAt)
+            .FirstOrDefaultAsync(ct);
+
+        if (openCase is not null)
+        {
+            // K-BR-12: If a case is already open, attach the new snapshot to it instead of opening a second case.
+            openCase.UpdatedAt = now;
+            db.AuditEvents.Add(new KycAuditEvent
+            {
+                CaseId = openCase.Id,
+                Actor = "SYSTEM",
+                ActorType = KycActorType.SYSTEM,
+                Action = "SENSITIVE_DATA_ATTACHED_TO_OPEN_CASE",
+                OldValue = null,
+                NewValue = string.Join(",", @event.FieldGroups),
+                OccurredAt = now
+            });
+            db.Inbox.Add(new InboxMessage { EventId = eventId, ConsumerModule = "KYC", ProcessedAt = now });
+            await db.SaveChangesAsync(ct);
+            return;
+        }
+
+        var requiredDocs = new HashSet<DocType>();
+        foreach (var group in @event.FieldGroups)
+        {
+            switch (group)
+            {
+                case SensitiveFieldGroup.NAME:
+                case SensitiveFieldGroup.PERSONAL_CODE:
+                case SensitiveFieldGroup.DATE_OF_BIRTH:
+                    requiredDocs.Add(DocType.PASSPORT);
+                    break;
+                case SensitiveFieldGroup.ADDRESS:
+                    requiredDocs.Add(DocType.PROOF_OF_ADDRESS);
+                    break;
+                case SensitiveFieldGroup.STRUCTURE:
+                    requiredDocs.Add(DocType.UBO_DECLARATION);
+                    requiredDocs.Add(DocType.REGISTRY_EXTRACT);
+                    break;
+                case SensitiveFieldGroup.NATIONALITY:
+                    requiredDocs.Add(DocType.PASSPORT);
+                    break;
+            }
+        }
+        if (requiredDocs.Count == 0)
+            requiredDocs.Add(DocType.PROOF_OF_ADDRESS);
+
+        var snapshot = await db.SubjectSnapshots
+            .Where(s => s.CustomerId == @event.CustomerId)
+            .OrderByDescending(s => s.Version)
+            .FirstOrDefaultAsync(ct);
+
+        var dueDate = today.AddDays(30);
+        var dueAt = now.AddDays(30);
+        var docList = requiredDocs.ToList();
+
+        var changeCase = new KycCase
+        {
+            CustomerId = @event.CustomerId,
+            UserId = @event.UserId,
+            SubjectType = snapshot?.SubjectType ?? SubjectType.INDIVIDUAL,
+            CaseType = CaseType.CHANGE_REVIEW,
+            Status = CaseStatus.PENDING_CUSTOMER,
+            DueDate = dueDate,
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+        db.KycCases.Add(changeCase);
+
+        var infoReq = new InformationRequest
+        {
+            CaseId = changeCase.Id,
+            DocumentTypesCsv = string.Join(",", docList),
+            Message = $"Sensitive profile data changed ({string.Join(", ", @event.FieldGroups)}). Please upload updated documents.",
+            DueAt = dueAt,
+            Status = InfoRequestStatus.OPEN,
+            CreatedAt = now
+        };
+        db.InformationRequests.Add(infoReq);
+
+        db.AuditEvents.Add(new KycAuditEvent
+        {
+            CaseId = changeCase.Id,
+            Actor = "SYSTEM",
+            ActorType = KycActorType.SYSTEM,
+            Action = "CHANGE_REVIEW_OPENED",
+            OldValue = null,
+            NewValue = string.Join(",", @event.FieldGroups),
+            OccurredAt = now
+        });
+
+        db.Inbox.Add(new InboxMessage { EventId = eventId, ConsumerModule = "KYC", ProcessedAt = now });
+        await db.SaveChangesAsync(ct);
+
+        await eventBus.PublishAsync("KYC", new KycCaseOpenedEvent(
+            changeCase.Id, changeCase.CustomerId, changeCase.UserId,
+            changeCase.CaseType, changeCase.DueDate), ct);
+
+        await eventBus.PublishAsync("KYC", new KycInfoRequestedEvent(
+            changeCase.Id, changeCase.CustomerId, changeCase.UserId,
+            infoReq.Id, docList, dueAt, Reminder: false), ct);
+    }
+}

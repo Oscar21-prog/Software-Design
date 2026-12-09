@@ -25,11 +25,13 @@ public static class KycModuleExtensions
         // Application services
         services.AddScoped<KycCaseService>();
         services.AddScoped<KycReviewService>();
+        services.AddScoped<KycLifecycleService>();
 
         // Event consumers (Spec §6.10.4)
         services.AddScoped<IIntegrationEventHandler<CustomerRegisteredEvent>, CustomerRegisteredKycHandler>();
         services.AddScoped<IIntegrationEventHandler<CustomerProfileUpdatedEvent>, CustomerProfileUpdatedKycHandler>();
         services.AddScoped<IIntegrationEventHandler<CustomerStatusChangedEvent>, CustomerStatusChangedKycHandler>();
+        services.AddScoped<IIntegrationEventHandler<SensitiveDataChangedEvent>, SensitiveDataChangedKycHandler>();
         services.AddScoped<IIntegrationEventHandler<ScreeningCompletedEvent>, ScreeningCompletedKycHandler>();
 
         services.AddControllers().AddApplicationPart(typeof(KycModuleExtensions).Assembly);

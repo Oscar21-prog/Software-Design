@@ -35,8 +35,10 @@ public sealed class KycTestFixture : IDisposable
     public ICompanyRegistryAdapter Registry { get; }
     public KycCaseService CaseService { get; }
     public KycReviewService ReviewService { get; }
+    public KycLifecycleService LifecycleService { get; }
     public CustomerRegisteredKycHandler RegisteredHandler { get; }
     public CustomerProfileUpdatedKycHandler ProfileUpdatedHandler { get; }
+    public SensitiveDataChangedKycHandler SensitiveDataChangedHandler { get; }
     public ScreeningCompletedKycHandler ScreeningCompletedHandler { get; }
 
     public KycTestFixture()
@@ -50,8 +52,10 @@ public sealed class KycTestFixture : IDisposable
         Registry = new MockCompanyRegistryAdapter(Clock);
         CaseService = new KycCaseService(Db, Idv, Registry, Clock, Bus);
         ReviewService = new KycReviewService(Db, Clock, Bus);
+        LifecycleService = new KycLifecycleService(Db, Clock, Bus);
         RegisteredHandler = new CustomerRegisteredKycHandler(Db, Clock, Bus);
         ProfileUpdatedHandler = new CustomerProfileUpdatedKycHandler(Db, Clock);
+        SensitiveDataChangedHandler = new SensitiveDataChangedKycHandler(Db, Clock, Bus);
         ScreeningCompletedHandler = new ScreeningCompletedKycHandler(Db, CaseService, Clock);
     }
 
