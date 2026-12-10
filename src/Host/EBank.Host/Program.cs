@@ -77,6 +77,8 @@ builder.Services.AddNotificationModule(builder.Configuration);
 
 var app = builder.Build();
 
+await DatabaseInitializer.InitializeAsync(app.Services);
+
 // Middleware global para devolver siempre el contrato de error estándar
 app.Use(async (context, next) =>
 {

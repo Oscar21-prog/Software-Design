@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../shared/api/httpClient';
 import { useAuth } from '../shared/auth/AuthContext';
@@ -43,6 +43,12 @@ export function LoginPage() {
           <ErrorBanner message={apiError} />
           <Button variant="primary" type="submit" disabled={busy} style={{ width: '100%' }}>{t('auth.continue')}</Button>
         </form>
+        <p style={{ marginTop: '1rem', marginBottom: 0, textAlign: 'center', fontSize: '.9rem', color: 'var(--muted)' }}>
+          {t('auth.noAccount')}{' '}
+          <Link to="/register" style={{ fontWeight: 700, textDecoration: 'underline', color: 'var(--ink)' }}>
+            {t('auth.registerLink')}
+          </Link>
+        </p>
       </div>
       <OtpDialog open={challengeId !== null} onCancel={() => setChallengeId(null)} onVerify={async (code) => {
         if (!challengeId) return;

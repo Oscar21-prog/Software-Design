@@ -23,7 +23,9 @@
     "otpHint": "\u012eveskite 6 skaitmen\u0173 kod\u0105, i\u0161si\u0173st\u0105 \u012f telefon\u0105.",
     "otpWrong": "Neteisingas kodas",
     "otpResend": "Si\u0173sti kod\u0105 dar kart\u0105",
-    "otpExpires": "Galioja dar"
+    "otpExpires": "Galioja dar",
+    "noAccount": "Neturite paskyros?",
+    "registerLink": "Sukurti paskyr\u0105"
   },
   "nav": {
     "home": "Prad\u017eia",
@@ -97,5 +99,25 @@
   "modules": {
     "placeholderTitle": "Modulio sritis paruo\u0161ta",
     "placeholderBody": "\u0160is mar\u0161rutas paruo\u0161tas modulio ekranams aplanke"
+  },
+  "register": {
+    "title": "Sukurkite E-Bank paskyr\u0105",
+    "subtitle": "1 \u017eingsnis i\u0161 2 \u2014 Asmens duomenys ir prisijungimas",
+    "subtitleStep2": "2 \u017eingsnis i\u0161 2 \u2014 S\u0105lygos ir BDAR sutikimai",
+    "firstName": "Vardas",
+    "lastName": "Pavard\u0117",
+    "phone": "Telefono numeris",
+    "passwordHint": "Ma\u017eiausiai 8 simboliai: did\u017eioji, ma\u017eoji raid\u0117, skai\u010dius ir simbolis",
+    "preferredLanguage": "Pageidaujama kalba",
+    "acceptTerms": "Sutinku su E-Bank taisykl\u0117mis ir s\u0105lygomis (privaloma)",
+    "acceptDataProcessing": "Sutinku su asmens duomen\u0173 tvarkymu banko paslaugoms teikti (privaloma)",
+    "acceptMarketing": "Sutinku gauti naujienas ir rinkodaros pasi\u016blymus (neprivaloma)",
+    "acceptEStatements": "Gauti elektronines ataskaitas pagal nutyl\u0117jim\u0105 (neprivaloma)",
+    "submit": "Baigti registracij\u0105",
+    "successTitle": "Registracija baigta",
+    "successBody": "J\u016bs\u0173 paskyra paruo\u0161ta. Prisijunkite su el. pa\u0161tu ir slapta\u017eod\u017eiu, kad prad\u0117tum\u0117te tapatyb\u0117s patvirtinim\u0105 (KYC).",
+    "goToLogin": "Eiti \u012f prisijungim\u0105",
+    "haveAccount": "Jau turite paskyr\u0105?",
+    "signInLink": "Prisijungti"
   }
 }

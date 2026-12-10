@@ -10,6 +10,7 @@ import { KycBackofficePage, KycCustomerPage } from './modules/kyc';
 import { LoansBackofficePage, LoansCustomerPage } from './modules/loans';
 import { NotificationSettingsPage } from './modules/notification';
 import { LoginPage } from './pages/LoginPage';
+import { RegisterPage } from './pages/RegisterPage';
 import { MoreMenuPage } from './pages/MoreMenuPage';
 import { AuthProvider, EmployeeRole, RequireArea, useAuth } from './shared/auth/AuthContext';
 
@@ -26,6 +27,7 @@ export function App() {
       <BrowserRouter>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
           <Route path="/app" element={<RequireArea area="app"><CustomerLayout /></RequireArea>}>
             <Route index element={<Navigate to="/app/home" replace />} />
             <Route path="home" element={<CbsHomePage />} />

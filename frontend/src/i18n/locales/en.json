@@ -23,7 +23,9 @@
     "otpHint": "Enter the 6-digit code sent to your phone.",
     "otpWrong": "Code is wrong",
     "otpResend": "Resend code",
-    "otpExpires": "Expires in"
+    "otpExpires": "Expires in",
+    "noAccount": "Don't have an account?",
+    "registerLink": "Create an account"
   },
   "nav": {
     "home": "Home",
@@ -97,5 +99,25 @@
   "modules": {
     "placeholderTitle": "Module workspace ready",
     "placeholderBody": "This route is wired into the shared shell and ready for module screens in"
+  },
+  "register": {
+    "title": "Create your E-Bank account",
+    "subtitle": "Step 1 of 2 \u2014 Personal details and credentials",
+    "subtitleStep2": "Step 2 of 2 \u2014 Legal terms and GDPR consents",
+    "firstName": "First name",
+    "lastName": "Last name",
+    "phone": "Phone number",
+    "passwordHint": "Min. 8 characters with uppercase, lowercase, digit and symbol",
+    "preferredLanguage": "Preferred language",
+    "acceptTerms": "I accept the E-Bank Terms & Conditions (required)",
+    "acceptDataProcessing": "I consent to personal data processing to provide banking services (required)",
+    "acceptMarketing": "I agree to receive product updates and marketing offers (optional)",
+    "acceptEStatements": "Receive electronic statements by default (optional)",
+    "submit": "Complete registration",
+    "successTitle": "Registration completed",
+    "successBody": "Your account is ready. Sign in with your email and password to start identity verification (KYC).",
+    "goToLogin": "Go to sign in",
+    "haveAccount": "Already have an account?",
+    "signInLink": "Sign in"
   }
 }

@@ -111,3 +111,29 @@
 - **Decision:** `MockCompanyRegistryAdapter` returns an `ACTIVE` company matching standard test declarations by default. Deterministic triggers are encoded in `registrationNumber`: containing `"NOTFOUND"` returns `null`, containing `"INACTIVE"` returns `IsActive = false` (failing `REGISTRY`), and containing `"MISMATCH"` returns a mismatched legal name and undeclared 50% shareholder (failing `UBO_MATCH` and triggering `RF-08` manual review).
 - **Deviation from spec:** no
 - **Author / date:** Jaime de Luiz, 2026-12-06
+---
+
+## D-013 — Asynchronous Contact & Consent Replica in Notification
+- **Spec reference:** §12.4, §12.8.2, NTF-01–NTF-10
+- **Problem:** Notifications must be dispatched asynchronously across Push, Email, and SMS without coupling delivery latency or availability to synchronous CRM queries, while respecting GDPR marketing consent and mandatory security alerts.
+- **Decision:** `Notification` maintains a local `CustomerContactReplica` updated via `CustomerRegisteredEvent`, `CustomerProfileUpdatedEvent`, and `ConsentChangedEvent`. `SECURITY` preferences are locked enabled (`editable = false`), and `MARKETING` preferences can only be enabled when `MarketingConsentGranted` is true.
+- **Deviation from spec:** no
+- **Author / date:** Óscar Marín, 2026-12-08
+
+---
+
+## D-014 — End-of-Day Batch Scheduler & Reconciliation Flagging in Accounting
+- **Spec reference:** §10.4, §10.6, ACC-01–ACC-05
+- **Problem:** The General Ledger must aggregate daily settled transactions and credit-card purchases into balanced double-entry batches at `00:05 Europe/Vilnius` while also allowing deterministic execution during demos and tests.
+- **Decision:** `EndOfDaySchedulerHostedService` computes the next `00:05 Europe/Vilnius` occurrence using `IClock` and delegates to `EndOfDayPostingService`, which is also exposed via `POST /api/v1/admin/ledger/eod-runs`. Unbalanced postings or missing ledger accounts create `FlaggedTransaction` records for back-office retry or resolution.
+- **Deviation from spec:** no
+- **Author / date:** Óscar Marín, 2026-12-08
+
+---
+
+## D-015 — Per-Module PostgreSQL Schema Initialization in `EBank.Host`
+- **Spec reference:** §3.1, §3.3
+- **Problem:** Eight independent EF Core `DbContext` instances share a single PostgreSQL database with separate default schemas (`kyc`, `crm`, `cbs`, `cards`, `loans`, `accounting`, `aml`, `notification`). Calling `Database.EnsureCreatedAsync()` across multiple `DbContext` instances on the same database skips contexts after the first one detects existing tables, and only `Cards` and `Loans` carry EF migration histories.
+- **Decision:** `DatabaseInitializer` runs on `EBank.Host` startup for relational providers, executes `CREATE SCHEMA IF NOT EXISTS` per module schema, runs `MigrateAsync()` on contexts with migrations (`Cards`, `Loans`), and invokes `IRelationalDatabaseCreator.CreateTablesAsync()` idempotently on schema-first contexts.
+- **Deviation from spec:** yes (DV-1)
+- **Author / date:** Óscar Marín, 2026-12-10
