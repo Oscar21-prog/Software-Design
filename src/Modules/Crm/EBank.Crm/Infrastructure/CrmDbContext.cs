@@ -13,6 +13,7 @@ public sealed class CrmDbContext(DbContextOptions<CrmDbContext> options) : DbCon
     public DbSet<Representative> Representatives => Set<Representative>();
     public DbSet<BeneficialOwner> BeneficialOwners => Set<BeneficialOwner>();
     public DbSet<DataRequest> DataRequests => Set<DataRequest>();
+    public DbSet<CustomerNote> CustomerNotes => Set<CustomerNote>();
     public DbSet<Address> Addresses => Set<Address>();
     public DbSet<Consent> Consents => Set<Consent>();
     public DbSet<RegistrationSession> RegistrationSessions => Set<RegistrationSession>();
@@ -141,6 +142,14 @@ public sealed class CrmDbContext(DbContextOptions<CrmDbContext> options) : DbCon
             b.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
             b.Property(x => x.Reason).HasMaxLength(100);
             b.Property(x => x.FileRef).HasMaxLength(255);
+        });
+
+        modelBuilder.Entity<CustomerNote>(b =>
+        {
+            b.HasKey(x => x.Id);
+            b.HasIndex(x => x.CustomerId);
+            b.Property(x => x.Author).HasMaxLength(100).IsRequired();
+            b.Property(x => x.Text).HasMaxLength(2000).IsRequired();
         });
     }
 }

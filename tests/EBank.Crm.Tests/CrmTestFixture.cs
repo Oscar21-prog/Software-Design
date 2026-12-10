@@ -37,6 +37,7 @@ public sealed class CrmTestFixture : IDisposable
     public ProfileService ProfileService { get; }
     public CompanyService CompanyService { get; }
     public GdprService GdprService { get; }
+    public Customer360Service Customer360 { get; }
     public ICrmInternalApi InternalApi { get; }
 
     public CrmTestFixture()
@@ -51,6 +52,7 @@ public sealed class CrmTestFixture : IDisposable
         ProfileService = new ProfileService(Db, PasswordService, Clock, Bus);
         CompanyService = new CompanyService(Db, Clock, Bus);
         GdprService = new GdprService(Db, Clock, Bus);
+        Customer360 = new Customer360Service(Db, Clock);
         InternalApi = new CrmInternalApi(Db, PasswordService, Clock);
     }
 

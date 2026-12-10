@@ -23,6 +23,7 @@ public static class CrmModuleExtensions
         services.AddScoped<ProfileService>();
         services.AddScoped<CompanyService>();
         services.AddScoped<GdprService>();
+        services.AddScoped<Customer360Service>();
         services.AddScoped<ICrmInternalApi, CrmInternalApi>();
 
         // Event consumers

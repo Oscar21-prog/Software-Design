@@ -23,6 +23,7 @@ public sealed class Customer
     public CustomerStatus? StatusBeforeBlock { get; set; }
     public KycStatus KycStatus { get; set; } = KycStatus.NONE;
     public RiskLevel RiskLevel { get; set; } = RiskLevel.LOW;
+    public DateOnly? NextReviewDate { get; set; }
     public string DisplayName { get; set; } = string.Empty;
     public long Version { get; set; } = 1;
     public StatusReason? StatusReason { get; set; }
@@ -153,5 +154,14 @@ public sealed class DataRequest
     public DateTimeOffset? ExpiresAt { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset? CompletedAt { get; set; }
+}
+
+public sealed class CustomerNote
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid CustomerId { get; set; }
+    public string Author { get; set; } = string.Empty;
+    public string Text { get; set; } = string.Empty;
+    public DateTimeOffset CreatedAt { get; set; }
 }
 

@@ -196,8 +196,43 @@ public sealed class CompaniesController(CompanyService companyService) : Control
 [Authorize]
 public sealed class AdminCustomersController(
     CustomerStatusService statusService,
-    ProfileService profileService) : ControllerBase
+    ProfileService profileService,
+    Customer360Service customer360Service) : ControllerBase
 {
+    [HttpGet]
+    public async Task<IActionResult> SearchCustomers(
+        [FromQuery] string? q,
+        [FromQuery] CustomerStatus? status,
+        [FromQuery] CustomerType? type,
+        [FromQuery] int page = 1,
+        [FromQuery] int size = 50,
+        CancellationToken ct = default)
+    {
+        return Ok(await customer360Service.SearchCustomersAsync(q, status, type, page, size, ct));
+    }
+
+    [HttpGet("{id:guid}")]
+    public async Task<IActionResult> GetCustomer360([FromRoute] Guid id, CancellationToken ct)
+    {
+        return Ok(await customer360Service.GetCustomer360Async(id, ct));
+    }
+
+    [HttpGet("{id:guid}/products")]
+    public async Task<IActionResult> GetCustomerProducts([FromRoute] Guid id, CancellationToken ct)
+    {
+        return Ok(await customer360Service.GetCustomerProductsAsync(id, ct));
+    }
+
+    [HttpGet("{id:guid}/history")]
+    public async Task<IActionResult> GetCustomerHistory(
+        [FromRoute] Guid id,
+        [FromQuery] int page = 1,
+        [FromQuery] int size = 50,
+        CancellationToken ct = default)
+    {
+        return Ok(await customer360Service.GetCustomerHistoryAsync(id, page, size, ct));
+    }
+
     [HttpPost("{id:guid}/status-actions")]
     public async Task<IActionResult> ApplyStatusAction(
         [FromRoute] Guid id,
@@ -222,5 +257,22 @@ public sealed class AdminCustomersController(
     {
         var actor = CrmUserClaims.GetActorId(User);
         return Ok(await profileService.AdminUpdateProfileAsync(id, request, actor, ct));
+    }
+
+    [HttpGet("{id:guid}/notes")]
+    public async Task<IActionResult> GetNotes([FromRoute] Guid id, CancellationToken ct)
+    {
+        return Ok(await customer360Service.GetNotesAsync(id, ct));
+    }
+
+    [HttpPost("{id:guid}/notes")]
+    public async Task<IActionResult> AddNote(
+        [FromRoute] Guid id,
+        [FromBody] AddNoteRequest request,
+        CancellationToken ct)
+    {
+        var actor = CrmUserClaims.GetActorId(User);
+        var note = await customer360Service.AddNoteAsync(id, actor, request.Text, ct);
+        return StatusCode(201, note);
     }
 }

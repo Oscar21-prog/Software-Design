@@ -49,6 +49,7 @@ public sealed class KycApprovedHandler(CrmDbContext db, IClock clock, IEventBus 
 
             customer.KycStatus = KycStatus.APPROVED;
             customer.RiskLevel = (RiskLevel)@event.RiskLevel;
+            customer.NextReviewDate = @event.NextReviewDate;
             customer.UpdatedAt = now;
 
             if (customer.Status == CustomerStatus.ONBOARDING || customer.Status == CustomerStatus.PROSPECT)
