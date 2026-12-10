@@ -194,18 +194,20 @@ export function CrmProfilePage() {
 
       {loading && tab !== 'register' ? (
         <LoadingRows count={5} />
-      ) : tab === 'profile' && profile ? (
+      ) : tab === 'profile' ? (
         <>
-          <div className="eb-card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '.5rem' }}>
-            <div>
-              <strong>{profile.firstName} {profile.lastName}</strong>
-              <div style={{ fontSize: '.8rem', color: 'var(--muted)' }}>v{profile.version}</div>
+          {profile && (
+            <div className="eb-card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '.5rem' }}>
+              <div>
+                <strong>{profile.firstName} {profile.lastName}</strong>
+                <div style={{ fontSize: '.8rem', color: 'var(--muted)' }}>v{profile.version}</div>
+              </div>
+              <div style={{ display: 'flex', gap: '.4rem' }}>
+                <StatusLabel status={profile.status} tone={statusTone(profile.status)} />
+                <StatusLabel status={`KYC: ${profile.kycStatus}`} tone={statusTone(profile.kycStatus)} />
+              </div>
             </div>
-            <div style={{ display: 'flex', gap: '.4rem' }}>
-              <StatusLabel status={profile.status} tone={statusTone(profile.status)} />
-              <StatusLabel status={`KYC: ${profile.kycStatus}`} tone={statusTone(profile.kycStatus)} />
-            </div>
-          </div>
+          )}
 
           <div className="eb-banner-info">{t('crmMod.sensitiveNotice')}</div>
 
@@ -283,11 +285,13 @@ export function CrmProfilePage() {
                   <Button
                     key={lng}
                     type="button"
-                    variant={profile.language === lng ? 'primary' : 'secondary'}
+                    variant={(profile?.language ?? 'EN') === lng ? 'primary' : 'secondary'}
                     onClick={async () => {
-                      await apiFetch('/api/v1/profile/language', { method: 'PUT', body: JSON.stringify({ language: lng }) });
                       setAppLanguage(lng);
-                      setProfile({ ...profile, language: lng });
+                      if (profile) {
+                        await apiFetch('/api/v1/profile/language', { method: 'PUT', body: JSON.stringify({ language: lng }) });
+                        setProfile({ ...profile, language: lng });
+                      }
                     }}
                   >
                     {lng}
@@ -550,12 +554,12 @@ export function CrmProfilePage() {
             </form>
           </>
         )
-      ) : tab === 'gdpr' && profile ? (
+      ) : tab === 'gdpr' ? (
         <>
           <div className="eb-card">
             <h2 style={{ fontSize: '1rem', marginTop: 0 }}>{t('crmMod.consentsTitle')}</h2>
             {(['DATA_PROCESSING', 'MARKETING', 'E_STATEMENTS'] as ConsentPurpose[]).map((purpose) => {
-              const item = profile.consents.find((c) => c.purpose === purpose);
+              const item = (profile?.consents ?? []).find((c) => c.purpose === purpose);
               const granted = item ? item.granted : purpose === 'DATA_PROCESSING';
               const locked = purpose === 'DATA_PROCESSING';
               return (
