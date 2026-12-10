@@ -1,0 +1,101 @@
+{
+  "common": {
+    "appName": "E-Bank",
+    "back": "Atgal",
+    "cancel": "At\u0161aukti",
+    "confirm": "Patvirtinti",
+    "loading": "Kraunama...",
+    "signOut": "Atsijungti",
+    "status": "B\u016bsena",
+    "actions": "Veiksmai",
+    "comment": "Komentaras",
+    "commentRequired": "Komentaras yra privalomas.",
+    "emptyDefault": "\u012era\u0161\u0173 nerasta."
+  },
+  "auth": {
+    "title": "Prisijungti prie E-Bank",
+    "subtitle": "\u012eveskite duomenis, kad gautum\u0117te 6 skaitmen\u0173 SMS kod\u0105.",
+    "email": "El. pa\u0161tas",
+    "password": "Slapta\u017eodis",
+    "deviceName": "\u012erenginio pavadinimas",
+    "continue": "T\u0119sti",
+    "otpTitle": "\u012eveskite patvirtinimo kod\u0105",
+    "otpHint": "\u012eveskite 6 skaitmen\u0173 kod\u0105, i\u0161si\u0173st\u0105 \u012f telefon\u0105.",
+    "otpWrong": "Neteisingas kodas",
+    "otpResend": "Si\u0173sti kod\u0105 dar kart\u0105",
+    "otpExpires": "Galioja dar"
+  },
+  "nav": {
+    "home": "Prad\u017eia",
+    "payments": "Mok\u0117jimai",
+    "cards": "Kortel\u0117s",
+    "loans": "Paskolos",
+    "more": "Daugiau"
+  },
+  "more": {
+    "title": "Daugiau",
+    "profile": "Profilis ir BDAR",
+    "notifications": "Prane\u0161im\u0173 nustatymai",
+    "approvals": "Laukiantys patvirtinimai",
+    "mandates": "S\u0105skaitos \u012fgaliojimai",
+    "beneficiaries": "I\u0161saugoti gav\u0117jai",
+    "kyc": "KYC patikros b\u016bsena"
+  },
+  "backoffice": {
+    "consoleTitle": "E-Bank Administravimas",
+    "kycReview": "KYC per\u017ei\u016bra",
+    "customers": "Klientai",
+    "accounts": "S\u0105skaitos",
+    "amlQueue": "AML eil\u0117",
+    "loanReview": "Paskol\u0173 per\u017ei\u016bra",
+    "generalLedger": "Did\u017eioji knyga ir ataskaitos",
+    "auditLog": "Audito \u017eurnalas"
+  },
+  "notification": {
+    "title": "Prane\u0161im\u0173 nustatymai",
+    "languageSection": "Prane\u0161im\u0173 kalba",
+    "channelsSection": "Kanalai pagal kategorij\u0105",
+    "push": "Push",
+    "email": "El. pa\u0161tas",
+    "sms": "SMS",
+    "securityHint": "Saugumo prane\u0161imai yra privalomi ir negali b\u016bti i\u0161jungti.",
+    "marketingHint": "Nor\u0117dami \u012fjungti rinkodaros prane\u0161imimus, pirmiausia suteikite sutikim\u0105 profilyje.",
+    "pushDevices": "Registruoti \u012frenginiai",
+    "registerDevice": "Registruoti \u0161i\u0105 nar\u0161ykl\u0119",
+    "remove": "Pa\u0161alinti",
+    "categories": {
+      "TRANSACTIONS": "Operacijos",
+      "CARDS": "Kortel\u0117s",
+      "LOANS": "Paskolos",
+      "SECURITY": "Saugumas",
+      "MARKETING": "Rinkodara"
+    }
+  },
+  "accounting": {
+    "title": "Did\u017eioji knyga ir ataskaitos",
+    "tabLedger": "Did\u017eioji knyga ir ataskaitos",
+    "tabDiscrepancies": "Neatitikimai",
+    "from": "Nuo",
+    "to": "Iki",
+    "filter": "Filtruoti",
+    "runEod": "Vykdyti EOD u\u017edarym\u0105",
+    "totalDebit": "I\u0161 viso debetas",
+    "totalCredit": "I\u0161 viso kreditas",
+    "entryDate": "Data",
+    "account": "S\u0105skaita",
+    "debit": "Debetas",
+    "credit": "Kreditas",
+    "currency": "Valiuta",
+    "reference": "Nuoroda",
+    "reportsTitle": "Finansin\u0117s ataskaitos",
+    "loadReport": "Generuoti ataskait\u0105",
+    "discrepanciesEmpty": "Sutikrinimo neatitikim\u0173 nerasta.",
+    "retryPosting": "Pakartoti \u012fra\u0161\u0105",
+    "markResolved": "Pa\u017eym\u0117ti i\u0161spr\u0119stu",
+    "resolveConfirm": "Patvirtinkite, kad \u0161is neatitikimas i\u0161spr\u0119stas."
+  },
+  "modules": {
+    "placeholderTitle": "Modulio sritis paruo\u0161ta",
+    "placeholderBody": "\u0160is mar\u0161rutas paruo\u0161tas modulio ekranams aplanke"
+  }
+}

@@ -1,0 +1,101 @@
+{
+  "common": {
+    "appName": "E-Bank",
+    "back": "Back",
+    "cancel": "Cancel",
+    "confirm": "Confirm",
+    "loading": "Loading...",
+    "signOut": "Sign out",
+    "status": "Status",
+    "actions": "Actions",
+    "comment": "Comment",
+    "commentRequired": "Comment is required.",
+    "emptyDefault": "No records found."
+  },
+  "auth": {
+    "title": "Sign in to E-Bank",
+    "subtitle": "Enter your credentials to receive a 6-digit SMS code.",
+    "email": "Email",
+    "password": "Password",
+    "deviceName": "Device name",
+    "continue": "Continue",
+    "otpTitle": "Enter verification code",
+    "otpHint": "Enter the 6-digit code sent to your phone.",
+    "otpWrong": "Code is wrong",
+    "otpResend": "Resend code",
+    "otpExpires": "Expires in"
+  },
+  "nav": {
+    "home": "Home",
+    "payments": "Payments",
+    "cards": "Cards",
+    "loans": "Loans",
+    "more": "More"
+  },
+  "more": {
+    "title": "More",
+    "profile": "Profile & GDPR",
+    "notifications": "Notification settings",
+    "approvals": "Pending approvals",
+    "mandates": "Account mandates",
+    "beneficiaries": "Saved recipients",
+    "kyc": "KYC verification status"
+  },
+  "backoffice": {
+    "consoleTitle": "E-Bank Back-Office",
+    "kycReview": "KYC review",
+    "customers": "Customers",
+    "accounts": "Accounts",
+    "amlQueue": "AML queue",
+    "loanReview": "Loan review",
+    "generalLedger": "General ledger and reports",
+    "auditLog": "Audit log"
+  },
+  "notification": {
+    "title": "Notification settings",
+    "languageSection": "Notification language",
+    "channelsSection": "Channels by category",
+    "push": "Push",
+    "email": "E-mail",
+    "sms": "SMS",
+    "securityHint": "Security notifications are mandatory and cannot be turned off.",
+    "marketingHint": "Grant marketing consent in Profile before enabling marketing notifications.",
+    "pushDevices": "Registered push devices",
+    "registerDevice": "Register current browser",
+    "remove": "Remove",
+    "categories": {
+      "TRANSACTIONS": "Transactions",
+      "CARDS": "Cards",
+      "LOANS": "Loans",
+      "SECURITY": "Security",
+      "MARKETING": "Marketing"
+    }
+  },
+  "accounting": {
+    "title": "General ledger and reports",
+    "tabLedger": "General ledger & reports",
+    "tabDiscrepancies": "Discrepancies",
+    "from": "From",
+    "to": "To",
+    "filter": "Filter",
+    "runEod": "Run EOD batch",
+    "totalDebit": "Total debit",
+    "totalCredit": "Total credit",
+    "entryDate": "Date",
+    "account": "Account",
+    "debit": "Debit",
+    "credit": "Credit",
+    "currency": "Currency",
+    "reference": "Reference",
+    "reportsTitle": "Financial reports",
+    "loadReport": "Generate report",
+    "discrepanciesEmpty": "No reconciliation discrepancies detected.",
+    "retryPosting": "Retry posting",
+    "markResolved": "Mark resolved",
+    "resolveConfirm": "Confirm marking this discrepancy as resolved."
+  },
+  "modules": {
+    "placeholderTitle": "Module workspace ready",
+    "placeholderBody": "This route is wired into the shared shell and ready for module screens in"
+  }
+}
