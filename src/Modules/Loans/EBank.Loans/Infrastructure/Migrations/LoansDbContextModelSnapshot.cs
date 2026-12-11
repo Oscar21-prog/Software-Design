@@ -23,6 +23,38 @@ namespace EBank.Loans.Infrastructure.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("EBank.Loans.Domain.Loan", b =>
+                {
+                    b.Property<Guid>("Id").HasColumnType("uuid");
+                    b.Property<Guid>("AccountId").HasColumnType("uuid");
+                    b.Property<Guid>("ApplicationId").HasColumnType("uuid");
+                    b.Property<DateTimeOffset>("CreatedAt").HasColumnType("timestamp with time zone");
+                    b.Property<Guid>("CustomerId").HasColumnType("uuid");
+                    b.Property<decimal>("InterestRate").HasPrecision(18, 2).HasColumnType("numeric(18,2)");
+                    b.Property<decimal>("PrincipalAmount").HasPrecision(18, 2).HasColumnType("numeric(18,2)");
+                    b.Property<decimal>("RemainingPrincipal").HasPrecision(18, 2).HasColumnType("numeric(18,2)");
+                    b.Property<string>("Status").IsRequired().HasColumnType("text");
+                    b.Property<int>("TermMonths").HasColumnType("integer");
+                    b.HasKey("Id");
+                    b.ToTable("Loans", "loans");
+                });
+
+            modelBuilder.Entity("EBank.Loans.Domain.LoanInstallment", b =>
+                {
+                    b.Property<Guid>("Id").HasColumnType("uuid");
+                    b.Property<DateOnly>("DueDate").HasColumnType("date");
+                    b.Property<decimal>("InterestAmount").HasPrecision(18, 2).HasColumnType("numeric(18,2)");
+                    b.Property<int>("InstallmentNumber").HasColumnType("integer");
+                    b.Property<Guid>("LoanId").HasColumnType("uuid");
+                    b.Property<bool>("Missed").HasColumnType("boolean");
+                    b.Property<DateTimeOffset?>("PaidAt").HasColumnType("timestamp with time zone");
+                    b.Property<bool>("Paid").HasColumnType("boolean");
+                    b.Property<decimal>("PrincipalAmount").HasPrecision(18, 2).HasColumnType("numeric(18,2)");
+                    b.Property<decimal>("TotalAmount").HasPrecision(18, 2).HasColumnType("numeric(18,2)");
+                    b.HasKey("Id");
+                    b.ToTable("LoanInstallments", "loans");
+                });
+
             modelBuilder.Entity("EBank.Loans.Domain.LoanApplication", b =>
                 {
                     b.Property<Guid>("Id")
@@ -41,6 +73,44 @@ namespace EBank.Loans.Infrastructure.Migrations
 
                     b.Property<Guid>("CustomerId")
                         .HasColumnType("uuid");
+
+                    b.Property<int?>("CreditScore")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal?>("NewPaymentEstimate")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal?>("ExistingMonthlyPayments")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal?>("PaymentToIncomeRatio")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)");
+
+                    b.Property<Guid?>("OfferId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal?>("OfferedAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal?>("InterestRate")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<int?>("OfferedTermMonths")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("LoanId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("LoanStatus")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset?>("DisbursedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<decimal>("MonthlyIncome")
                         .HasPrecision(18, 2)

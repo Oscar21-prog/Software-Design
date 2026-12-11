@@ -17,16 +17,46 @@ export function LoginPage() {
   const [challengeId, setChallengeId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  function getLoginErrorMessage(error: unknown): string {
+    if (!(error instanceof ApiError)) return t('auth.errors.requestFailed');
+
+    if (error.fieldErrors) {
+      const fieldLabels: Record<string, string> = {
+        Email: t('auth.email'),
+        Password: t('auth.password'),
+        DeviceName: t('auth.deviceName'),
+      };
+      const messages = Object.entries(error.fieldErrors).flatMap(([field, fieldMessages]) =>
+        fieldMessages.map((message) => {
+          const label = Object.entries(fieldLabels)
+            .find(([name]) => name.toLowerCase() === field.toLowerCase())?.[1]
+            || (field ? field : t('auth.errors.requestField'));
+          if (/required/i.test(message)) return t('auth.errors.required', { field: label });
+          if (field.toLowerCase() === 'email' && /valid|email/i.test(message))
+            return t('auth.errors.invalidEmail');
+          return `${label}: ${message}`;
+        }),
+      );
+      if (messages.length > 0) return messages.join(' ');
+    }
+
+    if (error.code === 'INVALID_CREDENTIALS') return t('auth.errors.invalidCredentials');
+    if (error.code === 'VALIDATION_ERROR') return t('auth.errors.credentialsRequired');
+    if (error.status >= 500 || error.code.startsWith('HTTP_'))
+      return t('auth.errors.signInFailed');
+    return error.message;
+  }
+
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     const next: { email?: string; password?: string } = {};
-    if (!email.trim()) next.email = 'Required';
-    if (!password) next.password = 'Required';
+    if (!email.trim()) next.email = t('auth.errors.required', { field: t('auth.email') });
+    if (!password) next.password = t('auth.errors.required', { field: t('auth.password') });
     setErrs(next);
     if (Object.keys(next).length > 0) return;
     setBusy(true); setApiError(null);
     try { setChallengeId(await startLogin(email.trim(), password, deviceName.trim() || 'Web Browser')); }
-    catch (err) { setApiError(err instanceof ApiError ? err.message : 'Unable to sign in.'); }
+    catch (err) { setApiError(getLoginErrorMessage(err)); }
     finally { setBusy(false); }
   }
 

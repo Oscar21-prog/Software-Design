@@ -23,6 +23,59 @@ export function RegisterPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  function getRegistrationErrorMessage(err: unknown): string {
+    if (!(err instanceof ApiError)) return t('register.errors.requestFailed');
+
+    if (err.fieldErrors) {
+      const fieldLabels: Record<string, string> = {
+        FirstName: t('register.firstName'),
+        LastName: t('register.lastName'),
+        Email: t('auth.email'),
+        Phone: t('register.phone'),
+        Password: t('auth.password'),
+        Language: t('register.preferredLanguage'),
+        TermsAccepted: t('register.acceptTerms'),
+        DataProcessing: t('register.acceptDataProcessing'),
+        Marketing: t('register.acceptMarketing'),
+        EStatements: t('register.acceptEStatements'),
+      };
+      const messages = Object.entries(err.fieldErrors).flatMap(([field, fieldMessages]) =>
+        fieldMessages.map((message) => {
+          const label = Object.entries(fieldLabels)
+            .find(([name]) => name.toLowerCase() === field.toLowerCase())?.[1]
+            || (field ? field : t('register.errors.requestField'));
+          if (/required/i.test(message)) return t('register.errors.required', { field: label });
+          if (field.toLowerCase() === 'email' && /valid|email/i.test(message))
+            return t('register.errors.invalidEmail');
+          if (field.toLowerCase() === 'language' && /could not be converted|json value/i.test(message))
+            return t('register.errors.invalidLanguage');
+          return `${label}: ${message}`;
+        }),
+      );
+      if (messages.length > 0) return messages.join(' ');
+    }
+
+    switch (err.code) {
+      case 'WEAK_PASSWORD':
+        return t('register.errors.weakPassword');
+      case 'EMAIL_ALREADY_USED':
+        return t('register.errors.emailAlreadyUsed');
+      case 'REGISTRATION_TOKEN_INVALID':
+        return t('register.errors.registrationExpired');
+      case 'VALIDATION_ERROR':
+        if (/first name and last name/i.test(err.message)) return t('register.errors.nameRequired');
+        if (/valid email/i.test(err.message)) return t('register.errors.invalidEmail');
+        if (/phone number/i.test(err.message)) return t('register.errors.phoneRequired');
+        if (/terms and conditions/i.test(err.message)) return t('register.errors.termsRequired');
+        if (/data processing/i.test(err.message)) return t('register.errors.dataProcessingRequired');
+        return err.message;
+      default:
+        return err.status >= 500 || err.code.startsWith('HTTP_')
+          ? t('register.errors.requestFailed')
+          : err.message;
+    }
+  }
+
   async function handleStep1(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -41,7 +94,7 @@ export function RegisterPage() {
       }, false);
       setRegToken(res.registrationToken);
     } catch (err) {
-      setError(err instanceof ApiError ? `${err.code}: ${err.message}` : 'Registration step 1 failed.');
+      setError(getRegistrationErrorMessage(err));
     } finally {
       setBusy(false);
     }
@@ -65,7 +118,7 @@ export function RegisterPage() {
       }, false);
       setDoneCustomerId(res.customerId);
     } catch (err) {
-      setError(err instanceof ApiError ? `${err.code}: ${err.message}` : 'Registration step 2 failed.');
+      setError(getRegistrationErrorMessage(err));
     } finally {
       setBusy(false);
     }

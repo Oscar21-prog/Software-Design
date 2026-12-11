@@ -5,6 +5,8 @@
     <ProjectReference Include="..\EBank.Cards.Contracts\EBank.Cards.Contracts.csproj" />
     <ProjectReference Include="..\..\Cbs\EBank.Cbs.Contracts\EBank.Cbs.Contracts.csproj" />
     <ProjectReference Include="..\..\Crm\EBank.Crm.Contracts\EBank.Crm.Contracts.csproj" />
+    <ProjectReference Include="..\..\Aml\EBank.Aml.Contracts\EBank.Aml.Contracts.csproj" />
+    <ProjectReference Include="..\..\Loans\EBank.Loans.Contracts\EBank.Loans.Contracts.csproj" />
   </ItemGroup>
 
   <ItemGroup>

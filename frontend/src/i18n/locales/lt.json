@@ -25,7 +25,16 @@
     "otpResend": "Si\u0173sti kod\u0105 dar kart\u0105",
     "otpExpires": "Galioja dar",
     "noAccount": "Neturite paskyros?",
-    "registerLink": "Sukurti paskyr\u0105"
+    "registerLink": "Sukurti paskyr\u0105",
+    "errors": {
+      "required": "Laukas „{{field}}“ yra privalomas.",
+      "requestField": "U\u017eklausa",
+      "invalidEmail": "El. pa\u0161tas: \u012eveskite galiojant\u012f el. pa\u0161to adres\u0105.",
+      "invalidCredentials": "Neteisingas el. pa\u0161tas arba slapta\u017eodis.",
+      "credentialsRequired": "\u012eveskite el. pa\u0161t\u0105, slapta\u017eod\u012f ir \u012frenginio pavadinim\u0105.",
+      "signInFailed": "Nepavyko prisijungti. Patikrinkite duomenis ir bandykite dar kart\u0105.",
+      "requestFailed": "Nepavyko \u012fvykdyti u\u017eklausos. Bandykite dar kart\u0105."
+    }
   },
   "nav": {
     "home": "Prad\u017eia",
@@ -33,6 +42,59 @@
     "cards": "Kortel\u0117s",
     "loans": "Paskolos",
     "more": "Daugiau"
+  },
+  "cardsMod": {
+    "title": "Kortelės",
+    "debitCard": "Debeto kortelė",
+    "creditCard": "Kreditinė kortelė",
+    "orderDebit": "Užsakyti debeto kortelę",
+    "applyCredit": "Prašyti kreditinės kortelės",
+    "accountId": "Atviros EUR sąskaitos ID",
+    "requestedLimit": "Prašomas limitas EUR",
+    "expires": "Galioja iki",
+    "status": "Būsena",
+    "block": "Blokuoti",
+    "unblock": "Atblokuoti",
+    "reportLost": "Pranešti apie praradimą",
+    "replace": "Keisti",
+    "details": "Kortelės informacija",
+    "perPurchaseLimit": "Limitas vienam pirkiniui",
+    "dailyLimit": "Dienos limitas",
+    "saveLimits": "Išsaugoti limitus",
+    "sendActivationCode": "Siųsti aktyvavimo kodą",
+    "sixDigitCode": "Šešių skaitmenų kodas",
+    "activate": "Aktyvuoti kortelę",
+    "repayCredit": "Padengti kreditą",
+    "amount": "Suma",
+    "continue": "Tęsti",
+    "sendRepaymentCode": "Siųsti padengimo kodą",
+    "confirmRepayment": "Patvirtinti padengimą"
+  },
+  "loansMod": {
+    "title": "Paskolos",
+    "apply": "Prašyti paskolos",
+    "amount": "Suma EUR",
+    "term": "Terminas (mėnesiais)",
+    "income": "Mėnesinės grynos pajamos",
+    "payoutAccount": "Paskolos išmokėjimo sąskaitos ID",
+    "calculate": "Apskaičiuoti įvertį",
+    "submit": "Pateikti paraišką",
+    "noApplications": "Paskolų paraiškų nėra.",
+    "yourLoans": "Jūsų paskolos",
+    "schedule": "Įmokų grafikas",
+    "approvedOffer": "Patvirtintas pasiūlymas",
+    "offerId": "Paraiškos / pasiūlymo ID",
+    "code": "Vienkartinis kodas",
+    "sign": "Pasirašyti pasiūlymą",
+    "decline": "Atmesti pasiūlymą",
+    "loanReview": "Paskolų peržiūra",
+    "noPending": "Laukiančių peržiūros paraiškų nėra.",
+    "offeredAmount": "Siūloma suma",
+    "interestRate": "Palūkanų norma",
+    "offeredTerm": "Siūlomas terminas",
+    "rejectReason": "Atmetimo priežastis",
+    "approve": "Patvirtinti",
+    "reject": "Atmesti"
   },
   "more": {
     "title": "Daugiau",
@@ -118,6 +180,20 @@
     "successBody": "J\u016bs\u0173 paskyra paruo\u0161ta. Prisijunkite su el. pa\u0161tu ir slapta\u017eod\u017eiu, kad prad\u0117tum\u0117te tapatyb\u0117s patvirtinim\u0105 (KYC).",
     "goToLogin": "Eiti \u012f prisijungim\u0105",
     "haveAccount": "Jau turite paskyr\u0105?",
-    "signInLink": "Prisijungti"
+    "signInLink": "Prisijungti",
+    "errors": {
+      "required": "Laukas „{{field}}“ yra privalomas.",
+      "requestField": "U\u017eklausa",
+      "invalidEmail": "El. pa\u0161tas: \u012eveskite galiojant\u012f el. pa\u0161to adres\u0105.",
+      "invalidLanguage": "Pageidaujama kalba: pasirinkite lietuvi\u0173 arba angl\u0173 kalb\u0105.",
+      "nameRequired": "Vardas ir pavard\u0117: u\u017epildykite abu laukus.",
+      "phoneRequired": "Telefono numeris: \u012eveskite telefono numer\u012f.",
+      "emailAlreadyUsed": "El. pa\u0161tas: paskyra su \u0161iuo adresu jau yra. Prisijunkite arba naudokite kit\u0105 el. pa\u0161t\u0105.",
+      "weakPassword": "Slapta\u017eodis: naudokite bent 8 simbolius, \u012fskaitant did\u017ei\u0105j\u0105 ir ma\u017e\u0105j\u0105 raides, skai\u010di\u0173 ir special\u0173 simbol\u012f.",
+      "termsRequired": "Taisykl\u0117s ir s\u0105lygos: sutikite su jomis, kad gal\u0117tum\u0117te t\u0119sti.",
+      "dataProcessingRequired": "Asmens duomen\u0173 tvarkymas: sutikite, kad gal\u0117tum\u0117te naudotis banko paslaugomis.",
+      "registrationExpired": "Registracijos sesija nebegalioja. Prad\u0117kite registracij\u0105 i\u0161 naujo.",
+      "requestFailed": "Nepavyko u\u017ebaigti registracijos. Bandykite dar kart\u0105."
+    }
   }
 }

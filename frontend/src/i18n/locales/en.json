@@ -25,7 +25,16 @@
     "otpResend": "Resend code",
     "otpExpires": "Expires in",
     "noAccount": "Don't have an account?",
-    "registerLink": "Create an account"
+    "registerLink": "Create an account",
+    "errors": {
+      "required": "{{field}} is required.",
+      "requestField": "Request",
+      "invalidEmail": "Email: enter a valid email address.",
+      "invalidCredentials": "The email or password is incorrect.",
+      "credentialsRequired": "Enter your email, password, and device name.",
+      "signInFailed": "We couldn't sign you in. Please check your details and try again.",
+      "requestFailed": "We couldn't complete the request. Please try again."
+    }
   },
   "nav": {
     "home": "Home",
@@ -33,6 +42,59 @@
     "cards": "Cards",
     "loans": "Loans",
     "more": "More"
+  },
+  "cardsMod": {
+    "title": "Cards",
+    "debitCard": "Debit card",
+    "creditCard": "Credit card",
+    "orderDebit": "Order debit card",
+    "applyCredit": "Apply for credit card",
+    "accountId": "Open EUR account ID",
+    "requestedLimit": "Requested limit EUR",
+    "expires": "Expires",
+    "status": "Status",
+    "block": "Block",
+    "unblock": "Unblock",
+    "reportLost": "Report lost",
+    "replace": "Replace",
+    "details": "Card details",
+    "perPurchaseLimit": "Per-purchase limit",
+    "dailyLimit": "Daily limit",
+    "saveLimits": "Save limits",
+    "sendActivationCode": "Send activation code",
+    "sixDigitCode": "Six-digit code",
+    "activate": "Activate card",
+    "repayCredit": "Repay credit",
+    "amount": "Amount",
+    "continue": "Continue",
+    "sendRepaymentCode": "Send repayment code",
+    "confirmRepayment": "Confirm repayment"
+  },
+  "loansMod": {
+    "title": "Loans",
+    "apply": "Apply for a loan",
+    "amount": "Amount EUR",
+    "term": "Term (months)",
+    "income": "Monthly net income",
+    "payoutAccount": "Payout account ID",
+    "calculate": "Calculate estimate",
+    "submit": "Submit application",
+    "noApplications": "No loan applications.",
+    "yourLoans": "Your loans",
+    "schedule": "Installment schedule",
+    "approvedOffer": "Approved offer",
+    "offerId": "Application / offer ID",
+    "code": "One-time code",
+    "sign": "Sign offer",
+    "decline": "Decline offer",
+    "loanReview": "Loan review",
+    "noPending": "No applications waiting for review.",
+    "offeredAmount": "Offered amount",
+    "interestRate": "Interest rate",
+    "offeredTerm": "Offered term",
+    "rejectReason": "Reject reason",
+    "approve": "Approve",
+    "reject": "Reject"
   },
   "more": {
     "title": "More",
@@ -118,6 +180,20 @@
     "successBody": "Your account is ready. Sign in with your email and password to start identity verification (KYC).",
     "goToLogin": "Go to sign in",
     "haveAccount": "Already have an account?",
-    "signInLink": "Sign in"
+    "signInLink": "Sign in",
+    "errors": {
+      "required": "{{field}} is required.",
+      "requestField": "Request",
+      "invalidEmail": "Email: enter a valid email address.",
+      "invalidLanguage": "Preferred language: select English or Lithuanian.",
+      "nameRequired": "First name and last name: enter both fields.",
+      "phoneRequired": "Phone number: enter your phone number.",
+      "emailAlreadyUsed": "Email: an account with this address already exists. Sign in or use another email.",
+      "weakPassword": "Password: use at least 8 characters, including an uppercase letter, a lowercase letter, a number, and a symbol.",
+      "termsRequired": "Terms & Conditions: accept them to continue.",
+      "dataProcessingRequired": "Data processing consent: accept it to use banking services.",
+      "registrationExpired": "This registration has expired. Please start again.",
+      "requestFailed": "We couldn't complete registration. Please try again."
+    }
   }
 }

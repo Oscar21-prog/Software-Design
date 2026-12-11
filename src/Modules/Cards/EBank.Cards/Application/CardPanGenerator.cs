@@ -39,6 +39,9 @@ public sealed class CardPanGenerator
             pan[^4..]);
     }
 
+    public string HashPan(string pan) =>
+        Convert.ToHexString(HMACSHA256.HashData(_hashKey.Value, Encoding.ASCII.GetBytes(pan)));
+
     private static byte[] DecodeEncryptionKey(string? base64Key)
     {
         if (string.IsNullOrWhiteSpace(base64Key))

@@ -8,6 +8,7 @@ using EBank.Cards.Api;
 using EBank.Cards.Application;
 using EBank.Cards.Contracts.Enums;
 using EBank.Cards.Domain;
+using EBank.BuildingBlocks.Events;
 using EBank.Cbs.Contracts.Enums;
 using EBank.Cbs.Contracts.Internal;
 using EBank.Crm.Contracts;
@@ -121,6 +122,152 @@ public sealed class CardApiTests
         Assert.DoesNotContain(pan, generated.EncryptedPan);
     }
 
+    [Fact]
+    public async Task CD_BR_04_LimitsRejectAboveMaximumAndInconsistentValues()
+    {
+        var repository = new FakeCardsRepository();
+        var cbs = new FakeCbsApi();
+        var panGenerator = new CardPanGenerator(Convert.ToBase64String(new byte[32]));
+        var service = new CardService(
+            repository,
+            new FakeCrmApi(),
+            cbs,
+            panGenerator,
+            new FrozenClock(),
+            new FakeEventBus());
+
+        var order = await service.OrderDebitCardAsync(
+            FakeCbsApi.CustomerId,
+            "limit-test",
+            FakeCbsApi.AccountId);
+        var error = await Assert.ThrowsAsync<EBank.BuildingBlocks.Errors.EBankException>(() =>
+            service.UpdateLimitsAsync(
+                FakeCbsApi.CustomerId,
+                order.CardId!.Value,
+                5001m,
+                10_000m));
+
+        Assert.Equal("VALIDATION_ERROR", error.Code);
+    }
+
+    [Fact]
+    public async Task CARD03_BlockAndUnblockCard()
+    {
+        var repository = new FakeCardsRepository();
+        var cbs = new FakeCbsApi();
+        var service = new CardService(
+            repository,
+            new FakeCrmApi(),
+            cbs,
+            new CardPanGenerator(Convert.ToBase64String(new byte[32])),
+            new FrozenClock(),
+            new FakeEventBus());
+        var order = await service.OrderDebitCardAsync(
+            FakeCbsApi.CustomerId,
+            "block-test",
+            FakeCbsApi.AccountId);
+        await service.ActivateAsync(
+            FakeCbsApi.CustomerId,
+            order.CardId!.Value,
+            "single-use-test-token");
+
+        var blocked = await service.BlockAsync(FakeCbsApi.CustomerId, order.CardId.Value);
+        Assert.Equal(CardStatus.TEMP_BLOCKED, blocked.Status);
+
+        var active = await service.UnblockAsync(FakeCbsApi.CustomerId, order.CardId.Value);
+        Assert.Equal(CardStatus.ACTIVE, active.Status);
+    }
+
+    [Fact]
+    public async Task CARD03_RepeatedBlockDoesNotChangeCard()
+    {
+        var repository = new FakeCardsRepository();
+        var service = new CardService(
+            repository,
+            new FakeCrmApi(),
+            new FakeCbsApi(),
+            new CardPanGenerator(Convert.ToBase64String(new byte[32])),
+            new FrozenClock(),
+            new FakeEventBus());
+        var order = await service.OrderDebitCardAsync(
+            FakeCbsApi.CustomerId, "repeat-block-test", FakeCbsApi.AccountId);
+        await service.ActivateAsync(FakeCbsApi.CustomerId, order.CardId!.Value, "single-use-test-token");
+
+        await service.BlockAsync(FakeCbsApi.CustomerId, order.CardId.Value);
+        var repeated = await service.BlockAsync(FakeCbsApi.CustomerId, order.CardId.Value);
+
+        Assert.Equal(CardStatus.TEMP_BLOCKED, repeated.Status);
+    }
+
+    [Fact]
+    public async Task CARD03_ReportedLostCardCannotBeUnblocked()
+    {
+        var repository = new FakeCardsRepository();
+        var service = new CardService(
+            repository,
+            new FakeCrmApi(),
+            new FakeCbsApi(),
+            new CardPanGenerator(Convert.ToBase64String(new byte[32])),
+            new FrozenClock(),
+            new FakeEventBus());
+        var order = await service.OrderDebitCardAsync(
+            FakeCbsApi.CustomerId, "lost-card-test", FakeCbsApi.AccountId);
+        await service.ActivateAsync(FakeCbsApi.CustomerId, order.CardId!.Value, "single-use-test-token");
+        await service.ReportLostAsync(FakeCbsApi.CustomerId, order.CardId.Value);
+
+        var error = await Assert.ThrowsAsync<EBank.BuildingBlocks.Errors.EBankException>(() =>
+            service.UnblockAsync(FakeCbsApi.CustomerId, order.CardId.Value));
+
+        Assert.Equal("INVALID_STATE", error.Code);
+    }
+
+    [Theory]
+    [InlineData(5001, 5000)]
+    [InlineData(600, 500)]
+    [InlineData(-1, 100)]
+    public async Task CD_BR_04_InvalidLimitsAreRejected(decimal perTransaction, decimal daily)
+    {
+        var repository = new FakeCardsRepository();
+        var service = new CardService(
+            repository,
+            new FakeCrmApi(),
+            new FakeCbsApi(),
+            new CardPanGenerator(Convert.ToBase64String(new byte[32])),
+            new FrozenClock(),
+            new FakeEventBus());
+        var order = await service.OrderDebitCardAsync(
+            FakeCbsApi.CustomerId, $"invalid-limit-{perTransaction}", FakeCbsApi.AccountId);
+
+        var error = await Assert.ThrowsAsync<EBank.BuildingBlocks.Errors.EBankException>(() =>
+            service.UpdateLimitsAsync(
+                FakeCbsApi.CustomerId,
+                order.CardId!.Value,
+                perTransaction,
+                daily));
+
+        Assert.Equal("VALIDATION_ERROR", error.Code);
+    }
+
+    [Fact]
+    public async Task CARD01_MissingIdempotencyKeyIsRejected()
+    {
+        var repository = new FakeCardsRepository();
+        var service = new CardService(
+            repository,
+            new FakeCrmApi(),
+            new FakeCbsApi(),
+            new CardPanGenerator(Convert.ToBase64String(new byte[32])),
+            new FrozenClock(),
+            new FakeEventBus());
+
+        var error = await Assert.ThrowsAsync<EBank.BuildingBlocks.Errors.EBankException>(() =>
+            service.OrderDebitCardAsync(
+                FakeCbsApi.CustomerId, null, FakeCbsApi.AccountId));
+
+        Assert.Equal("VALIDATION_ERROR", error.Code);
+        Assert.Empty(repository.Cards);
+    }
+
     private static async Task<WebApplication> StartServerAsync(FakeCardsRepository repository, FakeCbsApi cbs)
     {
         var panGenerator = new CardPanGenerator(Convert.ToBase64String(new byte[32]));
@@ -135,6 +282,7 @@ public sealed class CardApiTests
         builder.Services.AddSingleton<ICrmInternalApi>(new FakeCrmApi());
         builder.Services.AddSingleton<IClock>(new FrozenClock());
         builder.Services.AddSingleton(panGenerator);
+        builder.Services.AddSingleton<IEventBus>(new FakeEventBus());
         builder.Services.AddScoped<CardService>();
 
         var app = builder.Build();
@@ -157,6 +305,9 @@ public sealed class CardApiTests
         public Task<Card?> GetCardAsync(Guid customerId, Guid cardId, CancellationToken ct = default) =>
             Task.FromResult(Cards.SingleOrDefault(card => card.CustomerId == customerId && card.Id == cardId));
 
+        public Task<Card?> GetCardByPanHashAsync(string panHash, CancellationToken ct = default) =>
+            Task.FromResult(Cards.SingleOrDefault(card => card.PanHash == panHash));
+
         public Task<IReadOnlyList<Card>> ListCardsAsync(Guid customerId, CancellationToken ct = default) =>
             Task.FromResult<IReadOnlyList<Card>>(Cards.Where(card => card.CustomerId == customerId).ToArray());
 
@@ -166,6 +317,26 @@ public sealed class CardApiTests
             Cards.Add(card);
             _orders.Add(order);
         }
+
+        public void Add(CardAuthorization authorization) { }
+        public void Add(CardRepayment repayment) { }
+        public void Add(CardOrder order) { }
+        public Task<CardAuthorization?> GetAuthorizationByNetworkRequestIdAsync(string networkRequestId, CancellationToken ct = default) =>
+            Task.FromResult<CardAuthorization?>(null);
+        public Task<CardAuthorization?> GetAuthorizationAsync(Guid authorizationId, CancellationToken ct = default) =>
+            Task.FromResult<CardAuthorization?>(null);
+        public Task<CardRepayment?> GetRepaymentAsync(Guid cardId, Guid repaymentId, CancellationToken ct = default) =>
+            Task.FromResult<CardRepayment?>(null);
+        public Task<CardRepayment?> GetRepaymentByIdempotencyKeyAsync(Guid customerId, string idempotencyKey, CancellationToken ct = default) =>
+            Task.FromResult<CardRepayment?>(null);
+        public Task<decimal> GetDailyApprovedAndCompletedAmountAsync(Guid cardId, DateTimeOffset from, DateTimeOffset to, CancellationToken ct = default) =>
+            Task.FromResult(0m);
+        public Task<IReadOnlyList<Card>> GetCardsWithExpiredStatusAsync(DateOnly today, CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<Card>>([]);
+        public Task<IReadOnlyList<CardAuthorization>> GetExpiredAuthorizationsAsync(DateTimeOffset expiredAt, CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<CardAuthorization>>([]);
+        public Task<IReadOnlyList<CardAuthorization>> GetCompletedCreditPurchasesAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<CardAuthorization>>([]);
 
         public Task SaveChangesAsync(CancellationToken ct = default) => Task.CompletedTask;
     }
@@ -210,6 +381,12 @@ public sealed class CardApiTests
     private sealed class FrozenClock : IClock
     {
         public DateTimeOffset UtcNow => new(2026, 12, 2, 12, 0, 0, TimeSpan.Zero);
+    }
+
+    private sealed class FakeEventBus : IEventBus
+    {
+        public Task PublishAsync<TEvent>(string sourceModule, TEvent @event, CancellationToken ct = default)
+            where TEvent : IIntegrationEvent => Task.CompletedTask;
     }
 
     private sealed class CustomerTestAuthHandler(

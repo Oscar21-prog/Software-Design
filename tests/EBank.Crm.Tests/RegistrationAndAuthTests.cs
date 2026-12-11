@@ -1,3 +1,4 @@
+using System.Text.Json;
 using EBank.BuildingBlocks.Errors;
 using EBank.Crm.Application;
 using EBank.Crm.Contracts;
@@ -9,6 +10,29 @@ namespace EBank.Crm.Tests;
 
 public sealed class RegistrationAndAuthTests
 {
+    [Theory]
+    [InlineData("EN", Language.EN)]
+    [InlineData("LT", Language.LT)]
+    public void CRM_01_RegistrationRequest_DeserializesLanguageString(string language, Language expected)
+    {
+        var json = JsonSerializer.Serialize(new
+        {
+            firstName = "Jonas",
+            lastName = "Jonaitis",
+            email = "jonas@example.lt",
+            phone = "+37060000001",
+            password = "SecurePassword123!",
+            language
+        });
+
+        var request = JsonSerializer.Deserialize<StartRegistrationRequest>(
+            json,
+            new JsonSerializerOptions(JsonSerializerDefaults.Web));
+
+        request.Should().NotBeNull();
+        request!.Language.Should().Be(expected);
+    }
+
     [Theory]
     [InlineData("short1!")]
     [InlineData("nouppercase1!")]

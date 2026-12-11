@@ -17,4 +17,10 @@ internal static class CardsErrors
         new("SCA_CODE_INVALID", "A valid card-activation SCA token is required.", 401);
     public static EBankException CardLimitMissing() =>
         new("INTERNAL_ERROR", "The card is missing its spending-limit record.", 500);
+    public static EBankException CreditLimitOutOfRange() =>
+        new("CREDIT_LIMIT_OUT_OF_RANGE", "The requested credit limit must be between 100.00 and 10000.00 EUR.", 422);
+    public static EBankException AmountAboveOutstanding() =>
+        new("AMOUNT_ABOVE_OUTSTANDING", "The repayment amount cannot exceed the outstanding balance.", 422);
+    public static EBankException ServiceUnavailable() =>
+        new("SERVICE_UNAVAILABLE", "The credit assessment service is unavailable.", 503);
 }

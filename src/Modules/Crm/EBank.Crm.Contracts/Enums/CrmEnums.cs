@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace EBank.Crm.Contracts.Enums;
 
 public enum CustomerType
@@ -23,6 +25,7 @@ public enum UserStatus
     BLOCKED
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum Language
 {
     LT,

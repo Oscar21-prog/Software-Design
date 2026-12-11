@@ -1,6 +1,7 @@
 using EBank.Loans.Api;
 using EBank.Loans.Application;
 using EBank.Loans.Infrastructure;
+using EBank.Loans.Contracts.Internal;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -18,6 +19,8 @@ public static class LoansModuleExtensions
                 npgsql => npgsql.MigrationsHistoryTable("__EFMigrationsHistory", "loans")));
         services.AddScoped<ILoansRepository, EfLoansRepository>();
         services.AddScoped<LoanApplicationService>();
+        services.AddScoped<ILoansInternalApi>(sp => sp.GetRequiredService<LoanApplicationService>());
+        services.AddHostedService<LoanCollectionSchedulerHostedService>();
         services.AddControllers().AddApplicationPart(typeof(LoansModuleExtensions).Assembly);
         return services;
     }

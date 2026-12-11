@@ -1,5 +1,12 @@
 export class ApiError extends Error {
-  constructor(readonly status: number, readonly code: string, message: string) { super(message); }
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+    readonly fieldErrors?: Record<string, string[]>,
+  ) {
+    super(message || Object.values(fieldErrors ?? {}).flat().join(' ') || 'Request failed.');
+  }
 }
 const ACCESS_KEY = 'ebank.accessToken';
 const REFRESH_KEY = 'ebank.refreshToken';
@@ -31,10 +38,36 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}, retry
     clearTokens();
   }
   if (!res.ok) {
-    try {
-      const err = await res.json();
-      if (err?.error?.code && err?.error?.message) throw new ApiError(res.status, err.error.code, err.error.message);
-    } catch (e) { if (e instanceof ApiError) throw e; }
+    const body = await res.json().catch(() => null) as {
+      error?: { code?: string; message?: string };
+      errors?: Record<string, string[]>;
+      detail?: string;
+      title?: string;
+    } | null;
+    if (body?.error?.code || body?.error?.message) {
+      throw new ApiError(
+        res.status,
+        body.error.code || `HTTP_${res.status}`,
+        body.error.message || body.title || res.statusText || 'Request failed.',
+      );
+    }
+    if (body?.errors && typeof body.errors === 'object') {
+      const fieldErrors = Object.fromEntries(
+        Object.entries(body.errors).map(([field, messages]) => [
+          field.replace(/^\$\.?/, '').split('.').pop()?.replace(/\[\d+\]$/, '') || field,
+          Array.isArray(messages) ? messages.map(String) : [String(messages)],
+        ]),
+      );
+      throw new ApiError(
+        res.status,
+        'VALIDATION_ERROR',
+        body.detail || body.title || '',
+        fieldErrors,
+      );
+    }
+    if (body?.detail || body?.title) {
+      throw new ApiError(res.status, `HTTP_${res.status}`, body.detail || body.title || 'Request failed.');
+    }
     throw new ApiError(res.status, `HTTP_${res.status}`, res.statusText || 'Request failed');
   }
   if (res.status === 204) return undefined as T;

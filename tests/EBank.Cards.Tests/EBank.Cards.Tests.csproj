@@ -21,6 +21,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Modules\Cards\EBank.Cards\EBank.Cards.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Aml\EBank.Aml.Contracts\EBank.Aml.Contracts.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Loans\EBank.Loans.Contracts\EBank.Loans.Contracts.csproj" />
   </ItemGroup>
 
 </Project>

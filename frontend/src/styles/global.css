@@ -14,7 +14,7 @@ a { color: inherit; text-decoration: none; }
 .eb-btn:disabled { background: #e5e7eb; color: #6b7280; border: 1.5px solid var(--border); text-decoration: none; cursor: not-allowed; }
 .eb-field { display: flex; flex-direction: column; gap: .35rem; margin-bottom: .85rem; }
 .eb-label { font-size: .875rem; font-weight: 600; }
-.eb-input, .eb-select, .eb-textarea { min-height: var(--touch); padding: .55rem .75rem; border: 1.5px solid var(--border); border-radius: 8px; font-size: .95rem; background: var(--surface); }
+.eb-input, .eb-select, .eb-textarea { width: 100%; min-width: 0; min-height: var(--touch); padding: .55rem .75rem; border: 1.5px solid var(--border); border-radius: 8px; font-size: .95rem; background: var(--surface); }
 .eb-field-error { color: var(--danger); font-size: .8125rem; font-weight: 500; }
 .eb-banner-error { border: 2px dashed var(--danger); background: var(--danger-bg); color: var(--danger); padding: .75rem; border-radius: 8px; font-size: .875rem; margin-bottom: .9rem; }
 .eb-banner-info { border: 2px dashed var(--ink); background: var(--surface); padding: .75rem; border-radius: 8px; font-size: .875rem; margin-bottom: .9rem; }
