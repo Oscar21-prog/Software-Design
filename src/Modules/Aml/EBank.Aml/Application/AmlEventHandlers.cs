@@ -1,10 +1,12 @@
 using EBank.Aml.Contracts.Enums;
+using EBank.Aml.Contracts.Events;
 using EBank.Aml.Domain;
 using EBank.BuildingBlocks.Events;
 using EBank.BuildingBlocks.Time;
 using EBank.Cbs.Contracts.Enums;
 using EBank.Cbs.Contracts.Events;
 using EBank.Crm.Contracts.Events;
+using EBank.Kyc.Contracts.Enums;
 using EBank.Kyc.Contracts.Events;
 using CbsDirection = EBank.Cbs.Contracts.Enums.TransactionDirection;
 using CrmCustomerType = EBank.Crm.Contracts.Enums.CustomerType;
@@ -187,6 +189,49 @@ public sealed class AmlScreeningFailedHandler(IAmlRepository repository, IClock 
         }
 
         await repository.SaveChangesAsync(ct);
+    }
+}
+
+/// <summary>
+/// Consumes SCREENING_REQUESTED from KYC (AML-14; spec §11.7.1, §11.7.3, §11.8.3):
+/// updates AmlCustomer when partyRole = SUBJECT, matches against SANCTIONS/PEP watchlists,
+/// and publishes SCREENING_COMPLETED.
+/// </summary>
+public sealed class ScreeningRequestedHandler(
+    IAmlRepository repository,
+    IEventBus eventBus,
+    IClock clock) : IIntegrationEventHandler<ScreeningRequestedEvent>
+{
+    public async Task HandleAsync(Guid eventId, ScreeningRequestedEvent @event, CancellationToken ct = default)
+    {
+        if (!await repository.TryMarkEventProcessedAsync(eventId, nameof(ScreeningRequestedHandler), ct))
+            return;
+
+        if (@event.PartyRole == PartyRole.SUBJECT)
+        {
+            var customer = await AmlCustomerReplicaHelper.GetOrCreateAsync(repository, @event.CustomerId, clock.UtcNow, ct);
+            customer.Name = (@event.Name ?? string.Empty).Trim();
+            customer.Type = @event.SubjectType == SubjectType.LEGAL_ENTITY
+                ? AmlCustomerType.LEGAL_ENTITY
+                : AmlCustomerType.INDIVIDUAL;
+            customer.IdentificationCode = (@event.PersonalCodeOrRegistrationNumber ?? string.Empty).Trim();
+            customer.UpdatedAt = clock.UtcNow;
+        }
+
+        var entries = await repository.ListWatchlistEntriesAsync(ct);
+        var matches = WatchlistMatcher.Match(
+            @event.Name ?? string.Empty,
+            @event.BirthDate,
+            @event.PersonalCodeOrRegistrationNumber,
+            entries);
+
+        await repository.SaveChangesAsync(ct);
+
+        var result = matches.Count > 0 ? ScreeningResult.HIT : ScreeningResult.CLEAR;
+        await eventBus.PublishAsync(
+            "AML",
+            new ScreeningCompletedEvent(@event.ScreeningId, @event.CustomerId, result, matches),
+            ct);
     }
 }
 

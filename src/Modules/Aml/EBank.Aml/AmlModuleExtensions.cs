@@ -22,10 +22,13 @@ public static class AmlModuleExtensions
         services.AddScoped<IAmlRepository, EfAmlRepository>();
         services.AddScoped<IAmlInternalApi, AmlScreeningService>();
         services.AddScoped<AmlAuditService>();
+        services.AddScoped<IFiuClient, MockFiuClient>();
+        services.AddScoped<AmlCaseService>();
 
         // Event consumers (spec §11.8.3)
         services.AddScoped<IIntegrationEventHandler<TransactionCompletedEvent>, TransactionCompletedHandler>();
         services.AddScoped<IIntegrationEventHandler<AmlScreeningFailedEvent>, AmlScreeningFailedHandler>();
+        services.AddScoped<IIntegrationEventHandler<ScreeningRequestedEvent>, ScreeningRequestedHandler>();
         services.AddScoped<IIntegrationEventHandler<KycApprovedEvent>, KycApprovedHandler>();
         services.AddScoped<IIntegrationEventHandler<KycRejectedEvent>, KycRejectedHandler>();
         services.AddScoped<IIntegrationEventHandler<CustomerActivatedEvent>, CustomerActivatedHandler>();

@@ -11,6 +11,18 @@ public sealed class EfAmlRepository(AmlDbContext db, IClock clock) : IAmlReposit
     public Task<AmlTransaction?> GetTransactionAsync(Guid referenceId, CancellationToken ct = default) =>
         db.Transactions.FirstOrDefaultAsync(t => t.Id == referenceId, ct);
 
+    public async Task<IReadOnlyDictionary<Guid, AmlTransaction>> GetTransactionsByIdsAsync(
+        IEnumerable<Guid> ids, CancellationToken ct = default)
+    {
+        var idSet = ids.Distinct().ToList();
+        if (idSet.Count == 0)
+            return new Dictionary<Guid, AmlTransaction>();
+
+        return await db.Transactions
+            .Where(t => idSet.Contains(t.Id))
+            .ToDictionaryAsync(t => t.Id, ct);
+    }
+
     public async Task<IReadOnlyList<AmlTransaction>> ListCompletedOutgoingSinceAsync(
         Guid customerId, DateTimeOffset from, DateTimeOffset to, CancellationToken ct = default) =>
         await db.Transactions
@@ -21,26 +33,106 @@ public sealed class EfAmlRepository(AmlDbContext db, IClock clock) : IAmlReposit
                         && t.CreatedAt <= to)
             .ToListAsync(ct);
 
+    public async Task<IReadOnlyList<AmlTransaction>> ListCustomerTransactionsSinceAsync(
+        Guid customerId, DateTimeOffset from, CancellationToken ct = default) =>
+        await db.Transactions
+            .Where(t => t.CustomerId == customerId && t.CreatedAt >= from)
+            .OrderByDescending(t => t.CreatedAt)
+            .ToListAsync(ct);
+
     public void Add(AmlTransaction transaction) => db.Transactions.Add(transaction);
+
+    public Task<AmlAlert?> GetAlertByIdAsync(Guid alertId, CancellationToken ct = default) =>
+        db.Alerts.FirstOrDefaultAsync(a => a.Id == alertId, ct);
 
     public Task<AmlAlert?> GetAlertByReferenceIdAsync(Guid referenceId, CancellationToken ct = default) =>
         db.Alerts.FirstOrDefaultAsync(a => a.ReferenceId == referenceId, ct);
+
+    public async Task<(IReadOnlyList<AmlAlert> Items, int TotalItems)> ListAlertsAsync(
+        AlertStatus status,
+        string sortField,
+        bool descending,
+        int page,
+        int size,
+        CancellationToken ct = default)
+    {
+        var query = db.Alerts.Where(a => a.Status == status);
+        var total = await query.CountAsync(ct);
+
+        IOrderedQueryable<AmlAlert> ordered = (sortField, descending) switch
+        {
+            ("createdAt", true) => query.OrderByDescending(a => a.CreatedAt).ThenByDescending(a => a.RiskScore),
+            ("createdAt", false) => query.OrderBy(a => a.CreatedAt).ThenByDescending(a => a.RiskScore),
+            ("riskScore", false) => query.OrderBy(a => a.RiskScore).ThenByDescending(a => a.CreatedAt),
+            _ => query.OrderByDescending(a => a.RiskScore).ThenByDescending(a => a.CreatedAt)
+        };
+
+        var items = await ordered
+            .Skip(page * size)
+            .Take(size)
+            .ToListAsync(ct);
+
+        return (items, total);
+    }
+
+    public async Task<IReadOnlyList<AmlAlert>> ListNewAlertsByCustomerAsync(Guid customerId, CancellationToken ct = default) =>
+        await db.Alerts
+            .Where(a => a.CustomerId == customerId && a.Status == AlertStatus.NEW)
+            .OrderBy(a => a.CreatedAt)
+            .ToListAsync(ct);
+
+    public async Task<IReadOnlyList<AmlAlert>> ListAlertsByCaseIdAsync(Guid caseId, CancellationToken ct = default) =>
+        await db.Alerts
+            .Where(a => a.CaseId == caseId)
+            .OrderBy(a => a.CreatedAt)
+            .ToListAsync(ct);
 
     public Task<bool> HasNewHeldAlertAsync(Guid customerId, CancellationToken ct = default) =>
         db.Alerts.AnyAsync(a => a.CustomerId == customerId && a.Status == AlertStatus.NEW && a.Held, ct);
 
     public void Add(AmlAlert alert) => db.Alerts.Add(alert);
 
+    public Task<AmlCase?> GetCaseByIdAsync(Guid caseId, CancellationToken ct = default) =>
+        db.Cases.FirstOrDefaultAsync(c => c.Id == caseId, ct);
+
     public Task<AmlCase?> GetOpenCaseByCustomerAsync(Guid customerId, CancellationToken ct = default) =>
         db.Cases.FirstOrDefaultAsync(c => c.CustomerId == customerId && c.Status == CaseStatus.IN_REVIEW, ct);
 
+    public async Task<IReadOnlyList<AmlCase>> ListCasesByCustomerAsync(Guid customerId, CancellationToken ct = default) =>
+        await db.Cases
+            .Where(c => c.CustomerId == customerId)
+            .OrderByDescending(c => c.OpenedAt)
+            .ToListAsync(ct);
+
+    public void Add(AmlCase amlCase) => db.Cases.Add(amlCase);
+
+    public Task<FiuReport?> GetFiuReportByCaseIdAsync(Guid caseId, CancellationToken ct = default) =>
+        db.FiuReports.FirstOrDefaultAsync(r => r.CaseId == caseId, ct);
+
+    public void Add(FiuReport report) => db.FiuReports.Add(report);
+
     public Task<AmlCustomer?> GetCustomerAsync(Guid customerId, CancellationToken ct = default) =>
         db.Customers.FirstOrDefaultAsync(c => c.CustomerId == customerId, ct);
+
+    public async Task<IReadOnlyDictionary<Guid, AmlCustomer>> GetCustomersByIdsAsync(
+        IEnumerable<Guid> ids, CancellationToken ct = default)
+    {
+        var idSet = ids.Distinct().ToList();
+        if (idSet.Count == 0)
+            return new Dictionary<Guid, AmlCustomer>();
+
+        return await db.Customers
+            .Where(c => idSet.Contains(c.CustomerId))
+            .ToDictionaryAsync(c => c.CustomerId, ct);
+    }
 
     public void Add(AmlCustomer customer) => db.Customers.Add(customer);
 
     public async Task<IReadOnlyList<AmlRule>> ListActiveRulesAsync(CancellationToken ct = default) =>
         await db.Rules.Where(r => r.Active).OrderBy(r => r.Code).ToListAsync(ct);
+
+    public async Task<IReadOnlyList<AmlRule>> ListAllRulesAsync(CancellationToken ct = default) =>
+        await db.Rules.OrderBy(r => r.Code).ToListAsync(ct);
 
     public async Task<IReadOnlySet<string>> GetHighRiskCountryCodesAsync(CancellationToken ct = default)
     {
@@ -50,6 +142,9 @@ public sealed class EfAmlRepository(AmlDbContext db, IClock clock) : IAmlReposit
 
     public async Task<IReadOnlyDictionary<string, string>> GetConfigAsync(CancellationToken ct = default) =>
         await db.Configs.ToDictionaryAsync(c => c.Key, c => c.Value, StringComparer.Ordinal, ct);
+
+    public async Task<IReadOnlyList<WatchlistEntry>> ListWatchlistEntriesAsync(CancellationToken ct = default) =>
+        await db.WatchlistEntries.ToListAsync(ct);
 
     public void Add(AuditEntry entry) => db.AuditEntries.Add(entry);
 

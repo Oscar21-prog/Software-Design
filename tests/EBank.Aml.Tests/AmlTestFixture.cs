@@ -4,6 +4,7 @@ using EBank.Aml.Contracts.Enums;
 using EBank.Aml.Contracts.Internal;
 using EBank.Aml.Domain;
 using EBank.Aml.Infrastructure;
+using EBank.BuildingBlocks.Events;
 using EBank.BuildingBlocks.Time;
 using Microsoft.EntityFrameworkCore;
 
@@ -15,15 +16,50 @@ public sealed class FakeClock : IClock
     public void Advance(TimeSpan by) => UtcNow += by;
 }
 
+public sealed record PublishedEvent(string SourceModule, object Event);
+
+public sealed class FakeEventBus : IEventBus
+{
+    public List<PublishedEvent> Published { get; } = [];
+
+    public Task PublishAsync<TEvent>(string sourceModule, TEvent @event, CancellationToken ct = default)
+        where TEvent : IIntegrationEvent
+    {
+        Published.Add(new PublishedEvent(sourceModule, @event!));
+        return Task.CompletedTask;
+    }
+
+    public IReadOnlyList<TEvent> OfType<TEvent>() =>
+        Published.Select(p => p.Event).OfType<TEvent>().ToList();
+}
+
+public sealed class StubFiuClient : IFiuClient
+{
+    public Func<FiuReportSubmission, CancellationToken, Task<FiuSubmissionResult>> Handler { get; set; } =
+        (_, _) => Task.FromResult(new FiuSubmissionResult("FNTT-2026-000123"));
+
+    public List<FiuReportSubmission> Submissions { get; } = [];
+
+    public Task<FiuSubmissionResult> SubmitReportAsync(FiuReportSubmission submission, CancellationToken ct = default)
+    {
+        Submissions.Add(submission);
+        return Handler(submission, ct);
+    }
+}
+
 public sealed class AmlTestFixture : IDisposable
 {
     public FakeClock Clock { get; } = new();
+    public FakeEventBus EventBus { get; } = new();
+    public StubFiuClient FiuClient { get; } = new();
     public AmlDbContext Db { get; }
     public EfAmlRepository Repository { get; }
     public AmlScreeningService Screening { get; }
     public AmlAuditService Audit { get; }
+    public AmlCaseService Cases { get; }
     public TransactionCompletedHandler OnTransactionCompleted { get; }
     public AmlScreeningFailedHandler OnAmlScreeningFailed { get; }
+    public ScreeningRequestedHandler OnScreeningRequested { get; }
     public KycApprovedHandler OnKycApproved { get; }
     public KycRejectedHandler OnKycRejected { get; }
     public CustomerActivatedHandler OnCustomerActivated { get; }
@@ -38,8 +74,10 @@ public sealed class AmlTestFixture : IDisposable
         Repository = new EfAmlRepository(Db, Clock);
         Screening = new AmlScreeningService(Repository, Clock);
         Audit = new AmlAuditService(Repository, Clock);
+        Cases = new AmlCaseService(Repository, Audit, FiuClient, EventBus, Clock);
         OnTransactionCompleted = new TransactionCompletedHandler(Repository, Clock);
         OnAmlScreeningFailed = new AmlScreeningFailedHandler(Repository, Clock);
+        OnScreeningRequested = new ScreeningRequestedHandler(Repository, EventBus, Clock);
         OnKycApproved = new KycApprovedHandler(Repository, Clock);
         OnKycRejected = new KycRejectedHandler(Repository, Clock);
         OnCustomerActivated = new CustomerActivatedHandler(Repository, Clock);
@@ -101,7 +139,8 @@ public sealed class AmlTestFixture : IDisposable
         ScreeningSource source = ScreeningSource.PAYMENT,
         Guid? referenceId = null,
         DateTimeOffset? createdAt = null,
-        string currency = "EUR")
+        string currency = "EUR",
+        Guid? initiatedByUserId = null)
     {
         var formatted = amountEur.ToString("F2", CultureInfo.InvariantCulture);
         return new ScreeningRequest(
@@ -109,7 +148,7 @@ public sealed class AmlTestFixture : IDisposable
             Source: source,
             CustomerId: customerId,
             AccountId: source == ScreeningSource.CARD ? null : Guid.NewGuid(),
-            InitiatedByUserId: Guid.NewGuid(),
+            InitiatedByUserId: initiatedByUserId ?? Guid.NewGuid(),
             Direction: "OUTGOING",
             Amount: formatted,
             Currency: currency,
