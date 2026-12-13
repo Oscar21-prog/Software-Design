@@ -4,6 +4,7 @@ using EBank.Crm.Application;
 using EBank.Crm.Contracts;
 using EBank.Crm.Contracts.Enums;
 using EBank.Crm.Contracts.Events;
+using EBank.Crm.Infrastructure;
 using FluentAssertions;
 
 namespace EBank.Crm.Tests;
@@ -138,6 +139,31 @@ public sealed class RegistrationAndAuthTests
         f.Clock.Advance(TimeSpan.FromMinutes(16));
         var successRes = await f.InternalApi.AuthenticateUserAsync(new AuthenticateUserRequest("petras@test.lt", "SecurePass1!"));
         successRes.UserStatus.Should().Be(UserStatus.ACTIVE);
+    }
+
+    [Fact]
+    public async Task D_021_DefaultEmployees_SeedAndAuthenticateWithoutCustomerRecord()
+    {
+        using var f = new CrmTestFixture();
+
+        await CrmEmployeeSeeder.SeedAsync(f.Db, f.PasswordService, f.Clock, f.Bus);
+
+        // All 5 employees publish contact details (email + phone) so Notification can send login OTPs
+        f.Bus.OfType<CustomerProfileUpdatedEvent>().Should().HaveCount(5);
+
+        foreach (var emp in DefaultCrmEmployees.All)
+        {
+            var res = await f.InternalApi.AuthenticateUserAsync(
+                new AuthenticateUserRequest(emp.Email, DefaultCrmEmployees.DefaultPassword));
+            res.UserId.Should().Be(emp.UserId);
+            res.UserStatus.Should().Be(UserStatus.ACTIVE);
+            res.CustomerId.Should().Be(Guid.Empty);
+        }
+
+        // Wrong password for employee is still rejected with 401 INVALID_CREDENTIALS
+        var wrongAct = () => f.InternalApi.AuthenticateUserAsync(
+            new AuthenticateUserRequest("compliance@ebank.lt", "WrongPassword1!"));
+        (await wrongAct.Should().ThrowAsync<EBankException>()).Which.Code.Should().Be("INVALID_CREDENTIALS");
     }
 }
 

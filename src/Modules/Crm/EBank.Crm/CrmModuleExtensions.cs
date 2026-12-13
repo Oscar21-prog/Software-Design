@@ -25,6 +25,7 @@ public static class CrmModuleExtensions
         services.AddScoped<GdprService>();
         services.AddScoped<Customer360Service>();
         services.AddScoped<ICrmInternalApi, CrmInternalApi>();
+        services.AddHostedService<CrmEmployeeSeederHostedService>();
 
         // Event consumers
         services.AddScoped<IIntegrationEventHandler<KycCaseOpenedEvent>, KycCaseOpenedHandler>();
