@@ -387,4 +387,27 @@ public sealed class AmlCaseManagementTests
         ex409.StatusCode.Should().Be(409);
         ex409.Code.Should().Be("CASE_CLOSED");
     }
+
+    [Fact]
+    public async Task D021_DefaultEmployees_AreSeededWithCbsMatchingIdsAndShownInAudit()
+    {
+        using var fx = new AmlTestFixture();
+
+        var employees = fx.Db.Employees.OrderBy(e => e.UserId).ToList();
+        employees.Should().HaveCount(5);
+        employees.Should().Contain(e => e.UserId == DefaultAmlEmployees.SupportUserId && e.Role == EmployeeRole.SUPPORT);
+        employees.Should().Contain(e => e.UserId == DefaultAmlEmployees.ComplianceUserId && e.Role == EmployeeRole.COMPLIANCE);
+        employees.Should().Contain(e => e.UserId == DefaultAmlEmployees.LoanOfficerUserId && e.Role == EmployeeRole.LOAN_OFFICER);
+        employees.Should().Contain(e => e.UserId == DefaultAmlEmployees.AccountantUserId && e.Role == EmployeeRole.ACCOUNTANT);
+        employees.Should().Contain(e => e.UserId == DefaultAmlEmployees.AdminUserId && e.Role == EmployeeRole.ADMIN);
+
+        var customer = await fx.AddCustomerAsync(RiskLevel.LOW);
+        var screened = await fx.Screening.ScreenAsync(fx.BuildRequest(customer.CustomerId, amountEur: 500.00m, country: "KP"));
+        var createdCase = await fx.Cases.TakeAlertAsync(screened.AlertId!.Value, DefaultAmlEmployees.ComplianceUserId);
+
+        var details = await fx.Cases.GetCaseDetailsAsync(createdCase.Id);
+        details.Audit.Should().ContainSingle();
+        details.Audit[0].EmployeeId.Should().Be(DefaultAmlEmployees.ComplianceUserId);
+        details.Audit[0].EmployeeName.Should().Be("Compliance Officer");
+    }
 }

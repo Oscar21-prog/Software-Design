@@ -232,6 +232,9 @@ public sealed class AmlDbContext(DbContextOptions<AmlDbContext> options) : DbCon
             b.HasKey(x => x.Id);
             b.HasIndex(x => x.UserId).IsUnique();
             b.Property(x => x.Role).HasConversion<string>().HasMaxLength(30);
+
+            // Default bank employees aligned with CBS EmployeeReplica & CRM (decision D-021, spec §11.7.2).
+            b.HasData(DefaultAmlEmployees.All);
         });
 
         modelBuilder.Entity<AmlTransaction>(b =>

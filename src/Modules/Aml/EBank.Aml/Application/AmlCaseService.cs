@@ -567,7 +567,7 @@ public sealed class AmlCaseService(
         Math.Round(value, 2, MidpointRounding.ToEven).ToString("F2", CultureInfo.InvariantCulture);
 
     private static string FormatEmployeeDisplayName(Guid employeeId) =>
-        $"Officer {employeeId.ToString("N")[..8]}";
+        DefaultAmlEmployees.GetDisplayName(employeeId);
 
     private static AmlCaseDto ToCaseDto(AmlCase amlCase) =>
         new(
