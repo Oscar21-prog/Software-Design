@@ -275,4 +275,25 @@ public sealed class PaymentTests
                 new CreatePaymentCommand(source.Id, PaymentType.INTERNAL, "Ona", target.Iban, null, 10m, "EUR", "Rent"), "k"))
             .Should().ThrowAsync<EBankException>().Where(e => e.Code == "CUSTOMER_RESTRICTED");
     }
+
+    [Fact]
+    public async Task PAY01_ThreeWrongCodes_FailPaymentWithScaFailed()
+    {
+        var s = await TwoAccountsAsync();
+        var draft = await DraftAsync(s, 600m);
+        var challengeId = await s.F.Sca.CreateOperationChallengeAsync(s.Payer.UserId, OtpPurpose.PAYMENT, draft.Payment.Id);
+        var wrong = s.F.LastCode(s.Payer.UserId) == "000000" ? "111111" : "000000";
+
+        for (var i = 0; i < ScaService.MaxAttempts; i++)
+            await s.F.Invoking(x => x.Sca.VerifyOperationChallengeAsync(s.Payer.UserId, challengeId, wrong))
+                .Should().ThrowAsync<EBankException>().Where(e => e.Code == "SCA_CODE_INVALID");
+
+        s.F.Db.Payments.Single().Status.Should().Be(PaymentStatus.FAILED);           // F2 alternative 2B
+        s.F.Db.Transactions.Single().Status.Should().Be(TransactionStatus.FAILED);
+        s.F.Bus.OfType<TransactionFailedEvent>().Should().ContainSingle(e => e.Reason == TransactionFailedReason.SCA_FAILED);
+        // A repeated submit returns the failed payment and moves no money (BR-12).
+        var again = await s.F.Payments.SubmitAsync(s.Payer.UserId, s.Payer.CustomerId, draft.Payment.Id, null);
+        again.Payment.Status.Should().Be(PaymentStatus.FAILED);
+        (await s.F.Internal.GetAccountAsync(s.Source.Id))!.Balance.Should().Be(2_000m);
+    }
 }

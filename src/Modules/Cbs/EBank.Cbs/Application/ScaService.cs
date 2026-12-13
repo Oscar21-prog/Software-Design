@@ -67,12 +67,47 @@ public sealed class ScaService(ICbsRepository repository, IEventBus eventBus, IC
             challenge.Attempts++;
             if (challenge.Attempts >= MaxAttempts) challenge.Status = OtpChallengeStatus.FAILED;
             await repository.SaveChangesAsync(ct);
+            if (challenge.Status == OtpChallengeStatus.FAILED && challenge.Purpose == OtpPurpose.PAYMENT && challenge.ReferenceId is Guid paymentId)
+                await FailPaymentAsync(paymentId, ct);
             throw CbsErrors.ScaCodeInvalid();
         }
 
         challenge.Status = OtpChallengeStatus.VERIFIED;
         await repository.SaveChangesAsync(ct);
         return challenge;
+    }
+
+    /// <summary>
+    /// F2 alternative 2B: the third wrong code for a payment sets the payment to FAILED and publishes
+    /// TRANSACTION_FAILED (SCA_FAILED). No funds were reserved yet, so a FAILED transaction is only recorded.
+    /// </summary>
+    private async Task FailPaymentAsync(Guid paymentId, CancellationToken ct)
+    {
+        var payment = await repository.GetPaymentAsync(paymentId, ct);
+        if (payment is null || payment.Status != PaymentStatus.DRAFT) return;
+        var source = await repository.GetAccountAsync(payment.SourceAccountId, ct);
+        if (source is null) return;
+
+        var transaction = new Transaction
+        {
+            Id = Guid.NewGuid(),
+            AccountId = source.Id,
+            Type = Enum.Parse<TransactionType>(payment.Type.ToString()),
+            Status = TransactionStatus.FAILED,
+            Amount = -(payment.TotalDebit - payment.Fee),
+            Currency = source.Currency,
+            PaymentId = payment.Id,
+            CounterpartyName = payment.BeneficiaryName,
+            CounterpartyIban = payment.BeneficiaryIban,
+            CounterpartyCountry = Iban.CountryOf(payment.BeneficiaryIban),
+            CreatedAt = clock.UtcNow
+        };
+        repository.Add(transaction);
+        payment.TransactionId = transaction.Id;
+        payment.Status = PaymentStatus.FAILED;
+        await repository.SaveChangesAsync(ct);
+        await eventBus.PublishAsync("cbs", new TransactionFailedEvent(payment.CreatedById, payment.Id, transaction.Id,
+            payment.Amount, payment.Currency, payment.BeneficiaryName, TransactionFailedReason.SCA_FAILED), ct);
     }
 
     /// <summary>POST /api/v1/sca/challenges: code for an operation (not for LOGIN, which uses /auth/login).</summary>
