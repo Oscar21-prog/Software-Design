@@ -44,6 +44,8 @@ public static class CbsModuleExtensions
         services.AddScoped<AdminAccountService>();
         services.AddScoped<IncomingPaymentService>();
         services.AddScoped<ICbsInternalApi, CbsInternalApi>();
+        // Replaces Accounting's empty fallback (it registers with TryAdd), so the EOD ledger sees CBS data.
+        services.AddScoped<EBank.Accounting.Contracts.External.ICbsTransactionsQueryApi, AccountingTransactionsSource>();
         services.AddScoped<SessionActivityFilter>();
 
         // Mocked external systems (spec §1.4, DV-4): SEPA/SWIFT networks and the exchange-rate provider.
