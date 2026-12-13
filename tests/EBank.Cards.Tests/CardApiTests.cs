@@ -8,6 +8,7 @@ using EBank.Cards.Api;
 using EBank.Cards.Application;
 using EBank.Cards.Contracts.Enums;
 using EBank.Cards.Domain;
+using EBank.Accounting.Contracts.External;
 using EBank.BuildingBlocks.Events;
 using EBank.Cbs.Contracts.Enums;
 using EBank.Cbs.Contracts.Internal;
@@ -25,6 +26,53 @@ namespace EBank.Cards.Tests;
 
 public sealed class CardApiTests
 {
+    [Fact]
+    public async Task ACC01_AccountingAdapter_ProvidesOnlyCompletedEurCreditPurchases()
+    {
+        var repository = new FakeCardsRepository();
+        var completedAt = new DateTimeOffset(2026, 12, 12, 10, 0, 0, TimeSpan.Zero);
+        var creditCardId = Guid.NewGuid();
+        var debitCardId = Guid.NewGuid();
+        repository.Cards.Add(new Card { Id = creditCardId, Type = CardType.CREDIT });
+        repository.Cards.Add(new Card { Id = debitCardId, Type = CardType.DEBIT });
+        repository.Add(new CardAuthorization
+        {
+            Id = Guid.NewGuid(),
+            CardId = creditCardId,
+            CustomerId = Guid.NewGuid(),
+            Amount = 45m,
+            FinalAmount = 42.50m,
+            Currency = "EUR",
+            MerchantName = "Local Shop",
+            Status = AuthorizationStatus.COMPLETED,
+            CreatedAt = completedAt.AddMinutes(-2),
+            CompletedAt = completedAt
+        });
+        repository.Add(new CardAuthorization
+        {
+            Id = Guid.NewGuid(),
+            CardId = debitCardId,
+            CustomerId = Guid.NewGuid(),
+            Amount = 20m,
+            Currency = "EUR",
+            MerchantName = "Debit Shop",
+            Status = AuthorizationStatus.COMPLETED,
+            CreatedAt = completedAt.AddMinutes(-1),
+            CompletedAt = completedAt
+        });
+
+        var adapter = new CardsCreditPurchasesAccountingAdapter(repository);
+        var purchases = await adapter.GetCompletedCreditPurchasesAsync(
+            completedAt.AddHours(-1),
+            completedAt.AddHours(1));
+
+        var purchase = Assert.Single(purchases);
+        Assert.Equal(42.50m, purchase.AmountEur);
+        Assert.Equal("Local Shop", purchase.MerchantName);
+        Assert.Equal(creditCardId, purchase.CardId);
+        Assert.Equal(completedAt, purchase.CompletedAt);
+    }
+
     [Fact]
     public async Task CARD01_OrderListViewAndActivateDebitCard()
     {
@@ -296,6 +344,7 @@ public sealed class CardApiTests
     private sealed class FakeCardsRepository : ICardsRepository
     {
         public List<Card> Cards { get; } = [];
+        public List<CardAuthorization> Authorizations { get; } = [];
         private readonly List<CardOrder> _orders = [];
 
         public Task<CardOrder?> GetOrderByIdempotencyKeyAsync(Guid customerId, string idempotencyKey, CancellationToken ct = default) =>
@@ -318,7 +367,7 @@ public sealed class CardApiTests
             _orders.Add(order);
         }
 
-        public void Add(CardAuthorization authorization) { }
+        public void Add(CardAuthorization authorization) => Authorizations.Add(authorization);
         public void Add(CardRepayment repayment) { }
         public void Add(CardOrder order) { }
         public Task<CardAuthorization?> GetAuthorizationByNetworkRequestIdAsync(string networkRequestId, CancellationToken ct = default) =>
@@ -336,7 +385,13 @@ public sealed class CardApiTests
         public Task<IReadOnlyList<CardAuthorization>> GetExpiredAuthorizationsAsync(DateTimeOffset expiredAt, CancellationToken ct = default) =>
             Task.FromResult<IReadOnlyList<CardAuthorization>>([]);
         public Task<IReadOnlyList<CardAuthorization>> GetCompletedCreditPurchasesAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken ct = default) =>
-            Task.FromResult<IReadOnlyList<CardAuthorization>>([]);
+            Task.FromResult<IReadOnlyList<CardAuthorization>>(Authorizations
+                .Where(item => item.Status == AuthorizationStatus.COMPLETED
+                    && item.Currency == "EUR"
+                    && item.CompletedAt >= from
+                    && item.CompletedAt < to
+                    && Cards.Any(card => card.Id == item.CardId && card.Type == CardType.CREDIT))
+                .ToArray());
 
         public Task SaveChangesAsync(CancellationToken ct = default) => Task.CompletedTask;
     }

@@ -2,6 +2,7 @@ using EBank.Cards.Api;
 using EBank.Cards.Application;
 using EBank.Cards.Infrastructure;
 using EBank.Cards.Contracts.Internal;
+using EBank.Accounting.Contracts.External;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -20,6 +21,7 @@ public static class CardsModuleExtensions
         services.AddScoped<ICardsRepository, EfCardsRepository>();
         services.AddScoped<CardService>();
         services.AddScoped<ICardsInternalApi, CardsInternalApi>();
+        services.AddScoped<ICardsCreditPurchasesQueryApi, CardsCreditPurchasesAccountingAdapter>();
         services.AddHostedService<CardMaintenanceSchedulerHostedService>();
         services.AddSingleton(new CardPanGenerator(configuration["Cards:PanEncryptionKey"]));
         services.AddControllers().AddApplicationPart(typeof(CardsModuleExtensions).Assembly);

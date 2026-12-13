@@ -89,8 +89,10 @@ public sealed class EfCardsRepository(CardsDbContext db) : ICardsRepository
         CancellationToken ct = default) =>
         await db.CardAuthorizations
             .Where(item => item.Status == AuthorizationStatus.COMPLETED
+                && item.Currency == "EUR"
                 && item.CompletedAt >= from
-                && item.CompletedAt < to)
+                && item.CompletedAt < to
+                && db.Cards.Any(card => card.Id == item.CardId && card.Type == CardType.CREDIT))
             .ToListAsync(ct);
 
     public Task SaveChangesAsync(CancellationToken ct = default) => db.SaveChangesAsync(ct);
