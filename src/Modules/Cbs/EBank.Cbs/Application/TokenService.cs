@@ -15,6 +15,8 @@ public static class CbsClaims
     public const string Subject = "sub";
     public const string SessionId = "session_id";
     public const string CustomerId = "customer_id";
+    /// <summary>Employee role (F6: "puts the employee role into the token at login"). Read by every back-office API.</summary>
+    public const string Role = "role";
 }
 
 /// <summary>NFR-1 / BR-15: access tokens valid 5 minutes.</summary>
@@ -22,7 +24,7 @@ public sealed class TokenService(CbsJwtOptions options, IClock clock)
 {
     public int ExpiresInSeconds => options.AccessTokenMinutes * 60;
 
-    public string CreateAccessToken(Guid userId, Guid? customerId, Guid sessionId)
+    public string CreateAccessToken(Guid userId, Guid? customerId, Guid sessionId, string? employeeRole = null)
     {
         var claims = new List<Claim>
         {
@@ -30,6 +32,7 @@ public sealed class TokenService(CbsJwtOptions options, IClock clock)
             new(CbsClaims.SessionId, sessionId.ToString())
         };
         if (customerId is not null) claims.Add(new Claim(CbsClaims.CustomerId, customerId.Value.ToString()));
+        if (employeeRole is not null) claims.Add(new Claim(CbsClaims.Role, employeeRole));
 
         var now = clock.UtcNow.UtcDateTime;
         var descriptor = new SecurityTokenDescriptor

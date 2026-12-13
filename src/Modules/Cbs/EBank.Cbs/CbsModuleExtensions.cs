@@ -34,10 +34,24 @@ public static class CbsModuleExtensions
         services.AddScoped<ScaService>();
         services.AddScoped<AuthService>();
         services.AddScoped<BalanceService>();
+        services.AddScoped<AccessService>();
         services.AddScoped<AccountService>();
+        services.AddScoped<PricingService>();
         services.AddScoped<PaymentService>();
+        services.AddScoped<MandateService>();
+        services.AddScoped<StatementService>();
+        services.AddScoped<BeneficiaryService>();
+        services.AddScoped<AdminAccountService>();
+        services.AddScoped<IncomingPaymentService>();
         services.AddScoped<ICbsInternalApi, CbsInternalApi>();
         services.AddScoped<SessionActivityFilter>();
+
+        // Mocked external systems (spec §1.4, DV-4): SEPA/SWIFT networks and the exchange-rate provider.
+        services.TryAddSingleton<IPaymentGateway, MockPaymentGateway>();
+        services.TryAddSingleton<IFxRateProvider, MockFxRateProvider>();
+
+        // Scheduler (§8.9): AML retries, approval and card-hold expiry, daily exchange rates.
+        services.AddHostedService<CbsScheduler>();
 
         // Event consumers (§8.10.3)
         services.AddScoped<IIntegrationEventHandler<CustomerActivatedEvent>, CustomerActivatedHandler>();

@@ -88,6 +88,63 @@ public sealed class Payment
     public Guid? TransactionId { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset? ExecutedAt { get; set; }
+
+    /// <summary>W-CBS-05 "Save recipient": a Beneficiary is created when the payment is submitted (PAY-05).</summary>
+    public bool SaveBeneficiary { get; set; }
+
+    // Dual signature (PAY-04, F3, BR-07)
+    public Guid? ApprovedById { get; set; }
+    public DateTimeOffset? ExpiresAt { get; set; }
+    public string? RejectionReason { get; set; }
+
+    // AML retries (BR-14): number of repeated screening calls and when the next one is due.
+    public int AmlRetryCount { get; set; }
+    public DateTimeOffset? NextAmlRetryAt { get; set; }
+}
+
+/// <summary>Corporate user rights on an account (CBS-02, F1 steps 3-4). One active mandate per (accountId, userId).</summary>
+public sealed class AccountMandate
+{
+    public Guid Id { get; set; }
+    public Guid AccountId { get; set; }
+    public Guid UserId { get; set; }
+    public MandateRole Role { get; set; }
+    public List<MandatePermission> Permissions { get; set; } = [];
+    public DateTimeOffset CreatedAt { get; set; }
+    /// <summary>Set when the mandate is removed; removed mandates are kept for the history.</summary>
+    public DateTimeOffset? RemovedAt { get; set; }
+
+    public bool Has(MandatePermission permission) => Permissions.Contains(permission);
+}
+
+/// <summary>Saved recipient (PAY-05). Unique per (customerId, iban).</summary>
+public sealed class Beneficiary
+{
+    public Guid Id { get; set; }
+    public Guid CustomerId { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string Iban { get; set; } = string.Empty;
+    public string? SwiftBic { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+}
+
+/// <summary>Exchange rate (BR-06): 1 BaseCurrency = Rate QuoteCurrency, valid from ValidFrom.</summary>
+public sealed class FxRate
+{
+    public Guid Id { get; set; }
+    public string BaseCurrency { get; set; } = "EUR";
+    public string QuoteCurrency { get; set; } = "EUR";
+    public decimal Rate { get; set; }
+    public DateTimeOffset ValidFrom { get; set; }
+}
+
+/// <summary>Read-only copy of the Employee list (F6), loaded from the same default data as AML.</summary>
+public sealed class EmployeeReplica
+{
+    public Guid UserId { get; set; }
+    public string FullName { get; set; } = string.Empty;
+    /// <summary>SUPPORT, COMPLIANCE, LOAN_OFFICER, ACCOUNTANT or ADMIN.</summary>
+    public string Role { get; set; } = string.Empty;
 }
 
 /// <summary>Read-only copy of the CRM customer status, fed by CUSTOMER_ACTIVATED and CUSTOMER_STATUS_CHANGED (§8.4).</summary>

@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using EBank.BuildingBlocks.Time;
 using EBank.Cbs.Domain;
 
 namespace EBank.Cbs.Application;
@@ -65,12 +66,68 @@ internal static class Amounts
         if (amount <= 0 || decimal.Round(amount, 2) != amount)
             throw CbsErrors.Validation("Amount must be above 0 with at most 2 decimals.");
     }
+}
 
-    /// <summary>
-    /// Amount in EUR without markup (BR-14). Exchange rates arrive with PAY-06; until then only EUR is supported.
-    /// </summary>
-    public static decimal ToEur(decimal amount, string currency) =>
-        currency == "EUR"
-            ? amount
-            : throw CbsErrors.Validation("Only EUR amounts are supported until exchange rates (PAY-06) are available.");
+/// <summary>BR-10 field rules shared by payments and saved recipients.</summary>
+internal static partial class Fields
+{
+    [System.Text.RegularExpressions.GeneratedRegex("^[A-Z]{4}[A-Z]{2}[A-Z0-9]{2}([A-Z0-9]{3})?$")]
+    private static partial System.Text.RegularExpressions.Regex BicPattern();
+
+    public static string Name(string? value)
+    {
+        var name = value?.Trim() ?? string.Empty;
+        if (name.Length is < 1 or > 70) throw CbsErrors.Validation("Beneficiary name must have 1-70 characters.");
+        return name;
+    }
+
+    public static string Purpose(string? value)
+    {
+        var purpose = value?.Trim() ?? string.Empty;
+        if (purpose.Length is < 1 or > 140) throw CbsErrors.Validation("Purpose must have 1-140 characters.");
+        return purpose;
+    }
+
+    public static string IbanOf(string? value)
+    {
+        if (!Iban.IsValid(value)) throw CbsErrors.InvalidIban(); // BR-01
+        return Iban.Normalize(value!);
+    }
+
+    /// <summary>BR-10: BIC 8 or 11 characters. Null when empty.</summary>
+    public static string? Bic(string? value, bool required)
+    {
+        var bic = value?.Replace(" ", "").Trim().ToUpperInvariant();
+        if (string.IsNullOrEmpty(bic))
+        {
+            if (required) throw CbsErrors.Validation("A BIC of 8 or 11 characters is required for SWIFT.");
+            return null;
+        }
+        if (!BicPattern().IsMatch(bic)) throw CbsErrors.Validation("The BIC must have 8 or 11 characters.");
+        return bic;
+    }
+
+    public static string Currency(string? value)
+    {
+        var currency = (value ?? string.Empty).Trim().ToUpperInvariant();
+        if (!PricingService.Currencies.Contains(currency)) throw CbsErrors.Validation("Currency must be EUR, USD or GBP.");
+        return currency;
+    }
+}
+
+/// <summary>Writes the shared audit log (§8.8, F5). The action ends with the entity id so it can be filtered.</summary>
+internal static class Audit
+{
+    public static void Write(ICbsRepository repository, IClock clock, Guid userId, string action, Guid entityId,
+        string? oldValue, string? newValue) =>
+        repository.Add(new EBank.BuildingBlocks.Audit.AuditLogEntry
+        {
+            Id = Guid.NewGuid(),
+            Module = "cbs",
+            UserId = userId.ToString(),
+            OccurredAt = clock.UtcNow,
+            Action = $"{action} {entityId}",
+            OldValue = oldValue,
+            NewValue = newValue
+        });
 }

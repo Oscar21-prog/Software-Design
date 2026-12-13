@@ -7,7 +7,15 @@ using EBank.Cbs.Domain;
 
 namespace EBank.Cbs.Application;
 
-public sealed record AccountView(Account Account, decimal AvailableBalance);
+/// <summary>An account with its available balance (BR-02) and the rights of the user who reads it.</summary>
+public sealed record AccountView(Account Account, decimal AvailableBalance, IReadOnlyList<MandatePermission>? Permissions = null)
+{
+    public static IReadOnlyList<MandatePermission> AllPermissions { get; } =
+        [MandatePermission.VIEW, MandatePermission.CREATE_PAYMENTS, MandatePermission.APPROVE_PAYMENTS];
+
+    public static IReadOnlyList<MandatePermission> Of(AccountAccess access) =>
+        access.IsOwner ? [MandatePermission.VIEW, MandatePermission.CREATE_PAYMENTS] : access.Mandate!.Permissions;
+}
 
 /// <summary>Available balance (BR-02) and daily limit (BR-03), shared by holds and payments.</summary>
 public sealed class BalanceService(ICbsRepository repository, IClock clock)
@@ -35,61 +43,94 @@ public sealed class BalanceService(ICbsRepository repository, IClock clock)
     }
 }
 
-/// <summary>CBS-01 / F1 steps 1-2: account opening with IBAN generation, own account list and details.</summary>
-public sealed class AccountService(ICbsRepository repository, BalanceService balances, IEventBus eventBus, IClock clock)
+/// <summary>
+/// CBS-01 / F1 steps 1-2: account opening with IBAN generation, account list and details.
+/// A legal-entity account is opened by the company's registered user, who becomes its first ADMIN (decision D-017).
+/// </summary>
+public sealed class AccountService(
+    ICbsRepository repository, BalanceService balances, AccessService access, IEventBus eventBus, IClock clock)
 {
-    private static readonly string[] Currencies = ["EUR", "USD", "GBP"];
+    public async Task<AccountView> OpenAsync(Guid customerId, AccountType type, string currency, CancellationToken ct = default) =>
+        await OpenAsync(Guid.Empty, customerId, type, currency, null, ct);
 
-    public async Task<AccountView> OpenAsync(Guid customerId, AccountType type, string currency, CancellationToken ct = default)
+    /// <param name="userId">The signed-in user.</param>
+    /// <param name="customerId">The user's own (individual) customer.</param>
+    /// <param name="companyCustomerId">Set to open an account of a legal entity (F1 step 1 for legal entities).</param>
+    public async Task<AccountView> OpenAsync(Guid userId, Guid customerId, AccountType type, string currency,
+        Guid? companyCustomerId, CancellationToken ct = default)
     {
-        var customer = await repository.GetCustomerReplicaAsync(customerId, ct);
+        var ownerId = companyCustomerId ?? customerId;
+        var customer = await repository.GetCustomerReplicaAsync(ownerId, ct);
+        if (companyCustomerId is not null && (customer is null || !customer.IsLegalEntity || customer.UserId != userId))
+            throw CbsErrors.PermissionDenied();
         CustomerRules.EnsureCanDebit(customer); // F1 alternative 1D: RESTRICTED is rejected
         if (customer!.Status != CustomerRules.Active || customer.KycStatus != CustomerRules.KycApproved)
             throw CbsErrors.CustomerNotActive();
 
-        currency = (currency ?? string.Empty).Trim().ToUpperInvariant();
-        if (!Currencies.Contains(currency))
-            throw CbsErrors.Validation("Currency must be EUR, USD or GBP.");
+        currency = Fields.Currency(currency);
         if (!Enum.IsDefined(type))
             throw CbsErrors.Validation("Account type must be CURRENT or SAVINGS.");
 
+        var now = clock.UtcNow;
         var account = new Account
         {
             Id = Guid.NewGuid(),
-            CustomerId = customerId,
+            CustomerId = ownerId,
             Iban = await NewUniqueIbanAsync(ct),
             Currency = currency,
             Balance = 0m,
             Type = type,
             Status = AccountStatus.OPEN,
-            OpenedAt = clock.UtcNow
+            OpenedAt = now
         };
         repository.Add(account, new AccountSettings { AccountId = account.Id });
+
+        AccountMandate? adminMandate = null;
+        if (customer.IsLegalEntity)
+        {
+            // F1 alternative 1C needs an ADMIN on every company account: the opener is the first one.
+            adminMandate = new AccountMandate
+            {
+                Id = Guid.NewGuid(), AccountId = account.Id, UserId = customer.UserId, Role = MandateRole.ADMIN,
+                Permissions = [.. AccountView.AllPermissions], CreatedAt = now
+            };
+            repository.Add(adminMandate);
+        }
         await repository.SaveChangesAsync(ct);
 
         await eventBus.PublishAsync("cbs",
-            new AccountOpenedEvent(customer.UserId, customerId, account.Id, account.Iban, account.Currency, account.Type), ct);
-        return new AccountView(account, 0m);
+            new AccountOpenedEvent(customer.UserId, ownerId, account.Id, account.Iban, account.Currency, account.Type), ct);
+        if (adminMandate is not null)
+            await eventBus.PublishAsync("cbs", new MandateChangedEvent(adminMandate.UserId, account.Id, account.Iban,
+                adminMandate.Role, adminMandate.Permissions), ct);
+
+        return new AccountView(account, 0m, adminMandate?.Permissions ?? AccountView.Of(new AccountAccess(account, true, null)));
     }
 
     /// <summary>GET /api/v1/accounts: own accounts with availableBalance.</summary>
-    public async Task<IReadOnlyList<AccountView>> ListAsync(Guid customerId, CancellationToken ct = default)
+    public async Task<IReadOnlyList<AccountView>> ListAsync(Guid customerId, CancellationToken ct = default) =>
+        await ListAsync(Guid.Empty, customerId, ct);
+
+    /// <summary>GET /api/v1/accounts: own accounts and accounts with a mandate, with availableBalance.</summary>
+    public async Task<IReadOnlyList<AccountView>> ListAsync(Guid userId, Guid customerId, CancellationToken ct = default)
     {
         CustomerRules.EnsureCanUseBanking(await repository.GetCustomerReplicaAsync(customerId, ct));
         var result = new List<AccountView>();
-        foreach (var account in await repository.ListAccountsByCustomerAsync(customerId, ct))
-            result.Add(new AccountView(account, await balances.GetAvailableBalanceAsync(account, ct)));
+        foreach (var item in await access.ListAsync(userId, customerId, ct))
+            result.Add(new AccountView(item.Account, await balances.GetAvailableBalanceAsync(item.Account, ct), AccountView.Of(item)));
         return result;
     }
 
     /// <summary>GET /api/v1/accounts/{id}: account details and settings. Another customer's account is ACCOUNT_NOT_FOUND.</summary>
-    public async Task<(AccountView Account, AccountSettings Settings)> GetAsync(Guid customerId, Guid accountId, CancellationToken ct = default)
+    public async Task<(AccountView Account, AccountSettings Settings)> GetAsync(Guid customerId, Guid accountId, CancellationToken ct = default) =>
+        await GetAsync(Guid.Empty, customerId, accountId, ct);
+
+    public async Task<(AccountView Account, AccountSettings Settings)> GetAsync(Guid userId, Guid customerId, Guid accountId, CancellationToken ct = default)
     {
         CustomerRules.EnsureCanUseBanking(await repository.GetCustomerReplicaAsync(customerId, ct));
-        var account = await repository.GetAccountAsync(accountId, ct);
-        if (account is null || account.CustomerId != customerId) throw CbsErrors.AccountNotFound();
+        var item = await access.GetAsync(userId, customerId, accountId, ct);
         var settings = await repository.GetSettingsAsync(accountId, ct) ?? new AccountSettings { AccountId = accountId };
-        return (new AccountView(account, await balances.GetAvailableBalanceAsync(account, ct)), settings);
+        return (new AccountView(item.Account, await balances.GetAvailableBalanceAsync(item.Account, ct), AccountView.Of(item)), settings);
     }
 
     private async Task<string> NewUniqueIbanAsync(CancellationToken ct)

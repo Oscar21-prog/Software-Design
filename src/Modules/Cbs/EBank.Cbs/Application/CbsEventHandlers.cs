@@ -82,7 +82,7 @@ public sealed class TransactionRejectedHandler(ICbsRepository repository, Paymen
             await repository.SaveChangesAsync(ct);
             return;
         }
-        await payments.RejectAsync(item.Value.Payment, item.Value.Transaction, item.Value.Hold, ct);
+        await payments.AmlRejectAsync(item.Value.Payment, item.Value.Transaction, item.Value.Hold, ct);
     }
 }
 

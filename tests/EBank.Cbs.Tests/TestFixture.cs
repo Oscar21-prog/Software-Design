@@ -62,6 +62,19 @@ public sealed class FakeAml : IAmlInternalApi
     }
 }
 
+/// <summary>Payment gateway test double: confirms by default; Result can force an error or a timeout.</summary>
+public sealed class FakeGateway : IPaymentGateway
+{
+    public Func<GatewayMessage, Task<GatewayResult>> Result { get; set; } = _ => Task.FromResult(GatewayResult.CONFIRMED);
+    public List<GatewayMessage> Sent { get; } = [];
+
+    public Task<GatewayResult> SendAsync(GatewayMessage message, CancellationToken ct = default)
+    {
+        Sent.Add(message);
+        return Result(message);
+    }
+}
+
 /// <summary>Builds the CBS services on the real EF repository with an in-memory database.</summary>
 public sealed class TestFixture
 {
@@ -69,49 +82,66 @@ public sealed class TestFixture
     public FakeEventBus Bus { get; } = new();
     public FakeCrm Crm { get; } = new();
     public FakeAml Aml { get; } = new();
+    public FakeGateway Gateway { get; } = new();
     public CbsDbContext Db { get; }
     public EfCbsRepository Repository { get; }
     public ScaService Sca { get; }
     public TokenService Tokens { get; }
     public AuthService Auth { get; }
     public BalanceService Balances { get; }
+    public AccessService Access { get; }
     public AccountService Accounts { get; }
+    public PricingService Pricing { get; }
     public CbsInternalApi Internal { get; }
     public PaymentService Payments { get; }
+    public MandateService Mandates { get; }
+    public StatementService Statements { get; }
+    public BeneficiaryService Beneficiaries { get; }
+    public AdminAccountService Admin { get; }
+    public IncomingPaymentService Incoming { get; }
 
     public TestFixture()
     {
         Db = new CbsDbContext(new DbContextOptionsBuilder<CbsDbContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
+        Db.Database.EnsureCreated(); // loads the default data (EmployeeReplica)
         Repository = new EfCbsRepository(Db, Clock);
         Sca = new ScaService(Repository, Bus, Clock);
         Tokens = new TokenService(new CbsJwtOptions("EBank", "EBankClients", "TEST_SECRET_KEY_WITH_AT_LEAST_32_CHARACTERS!"), Clock);
         Auth = new AuthService(Repository, Crm, Sca, Tokens, Bus, Clock);
         Balances = new BalanceService(Repository, Clock);
-        Accounts = new AccountService(Repository, Balances, Bus, Clock);
-        Internal = new CbsInternalApi(Repository, Balances, Sca, Bus, Clock);
-        Payments = new PaymentService(Repository, Balances, Sca, Aml, Crm, Bus, Clock);
+        Access = new AccessService(Repository);
+        Accounts = new AccountService(Repository, Balances, Access, Bus, Clock);
+        Pricing = new PricingService(Repository, new MockFxRateProvider(), Clock);
+        Internal = new CbsInternalApi(Repository, Balances, Pricing, Sca, Bus, Clock);
+        Payments = new PaymentService(Repository, Balances, Pricing, Access, Sca, Aml, Gateway, Crm, Bus, Clock);
+        Mandates = new MandateService(Repository, Access, Sca, Bus, Clock);
+        Statements = new StatementService(Repository, Access);
+        Beneficiaries = new BeneficiaryService(Repository, Clock);
+        Admin = new AdminAccountService(Repository, Balances, Bus, Clock);
+        Incoming = new IncomingPaymentService(Repository, Pricing, Bus, Clock);
     }
 
-    public async Task<CustomerReplica> AddCustomerAsync(string status = "ACTIVE", string kyc = "APPROVED")
+    public async Task<CustomerReplica> AddCustomerAsync(string status = "ACTIVE", string kyc = "APPROVED", bool legalEntity = false, Guid? userId = null)
     {
         var replica = new CustomerReplica
         {
-            CustomerId = Guid.NewGuid(), UserId = Guid.NewGuid(), Status = status, KycStatus = kyc, UpdatedAt = Clock.UtcNow
+            CustomerId = Guid.NewGuid(), UserId = userId ?? Guid.NewGuid(), Status = status, KycStatus = kyc,
+            IsLegalEntity = legalEntity, UpdatedAt = Clock.UtcNow
         };
         Repository.Add(replica);
         await Repository.SaveChangesAsync();
         return replica;
     }
 
-    public async Task<Account> AddAccountAsync(CustomerReplica customer, decimal balance, AccountStatus status = AccountStatus.OPEN)
+    public async Task<Account> AddAccountAsync(CustomerReplica customer, decimal balance, AccountStatus status = AccountStatus.OPEN, string currency = "EUR")
     {
         var account = new Account
         {
             Id = Guid.NewGuid(),
             CustomerId = customer.CustomerId,
             Iban = Iban.Generate(() => Random.Shared.Next(10)),
-            Currency = "EUR",
+            Currency = currency,
             Balance = balance,
             Type = AccountType.CURRENT,
             Status = status,

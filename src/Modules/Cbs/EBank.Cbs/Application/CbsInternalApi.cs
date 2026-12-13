@@ -14,6 +14,7 @@ namespace EBank.Cbs.Application;
 public sealed class CbsInternalApi(
     ICbsRepository repository,
     BalanceService balances,
+    PricingService pricing,
     ScaService sca,
     IEventBus eventBus,
     IClock clock) : ICbsInternalApi
@@ -63,7 +64,7 @@ public sealed class CbsInternalApi(
         Amounts.EnsureValid(request.Amount);
 
         var account = await GetDebitableAccountAsync(request.AccountId, request.Currency, ct);
-        await balances.EnsureCanReserveAsync(account, request.Amount, Amounts.ToEur(request.Amount, request.Currency), ct);
+        await balances.EnsureCanReserveAsync(account, request.Amount, await pricing.ToEurAsync(request.Amount, account.Currency, ct), ct);
 
         var now = clock.UtcNow;
         var transaction = new Transaction
@@ -136,6 +137,22 @@ public sealed class CbsInternalApi(
         await repository.SaveChangesAsync(ct);
     }
 
+    /// <summary>Scheduler (§8.9): card holds past expiresAt are RELEASED and their transaction FAILED (F4 alternative 4B).</summary>
+    public async Task<int> ExpireCardHoldsAsync(CancellationToken ct = default)
+    {
+        var expired = await repository.ListExpiredCardHoldsAsync(clock.UtcNow, ct);
+        foreach (var hold in expired)
+        {
+            hold.Status = HoldStatus.RELEASED;
+            var transaction = await repository.GetTransactionAsync(hold.TransactionId, ct);
+            if (transaction is not null && transaction.Status == TransactionStatus.PENDING) transaction.Status = TransactionStatus.FAILED;
+            var account = await repository.GetAccountAsync(hold.AccountId, ct);
+            if (account is not null) account.Version++;
+            await repository.SaveChangesAsync(ct);
+        }
+        return expired.Count;
+    }
+
     public async Task<TransactionResponse> CreditPostingAsync(PostingRequest request, string idempotencyKey, CancellationToken ct = default)
     {
         if (request.Type != TransactionType.LOAN)
@@ -178,7 +195,7 @@ public sealed class CbsInternalApi(
         }
 
         var customer = CustomerRules.EnsureCanDebit(await repository.GetCustomerReplicaAsync(account.CustomerId, ct));
-        var amountEur = Amounts.ToEur(request.Amount, account.Currency);
+        var amountEur = await pricing.ToEurAsync(request.Amount, account.Currency, ct);
 
         if (!isCredit && await balances.GetAvailableBalanceAsync(account, ct) < request.Amount)
             throw CbsErrors.InsufficientFunds(); // F4 alternative 4A: nothing is created

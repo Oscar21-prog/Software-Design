@@ -40,15 +40,19 @@ public sealed class AuthService(
         {
             user = await crm.AuthenticateUserAsync(new AuthenticateUserRequest(email, password), ct);
         }
-        catch (EBankException ex) when (ex.StatusCode is 401 or 403)
+        catch (EBankException ex) when (ex.StatusCode is 401 or 403 or 404)
         {
-            throw CbsErrors.SignInFailed(); // INVALID_CREDENTIALS or USER_LOCKED from CRM (§7.5.3)
+            throw CbsErrors.SignInFailed(); // INVALID_CREDENTIALS, USER_LOCKED or CUSTOMER_NOT_FOUND from CRM (§7.5.3)
         }
 
-        if (user.UserStatus != UserStatus.ACTIVE || user.CustomerStatus is CustomerStatus.BLOCKED or CustomerStatus.CLOSED)
+        // Employees log in with the same flow (F6). They have no customer, and their role goes into the token.
+        var employee = await repository.GetEmployeeAsync(user.UserId, ct);
+        if (user.UserStatus != UserStatus.ACTIVE
+            || (employee is null && user.CustomerStatus is CustomerStatus.BLOCKED or CustomerStatus.CLOSED))
             throw CbsErrors.SignInFailed();
 
-        var challenge = await sca.CreateChallengeAsync(user.UserId, user.CustomerId, OtpPurpose.LOGIN, null, deviceName.Trim(), ct);
+        var customerId = employee is null ? user.CustomerId : (Guid?)null;
+        var challenge = await sca.CreateChallengeAsync(user.UserId, customerId, OtpPurpose.LOGIN, null, deviceName.Trim(), ct);
         return challenge.Id;
     }
 
@@ -87,7 +91,8 @@ public sealed class AuthService(
         if (isNewDevice)
             await eventBus.PublishAsync("cbs", new NewDeviceLoginEvent(challenge.UserId, deviceName, UnknownCity), ct);
 
-        var accessToken = tokens.CreateAccessToken(session.UserId, session.CustomerId, session.Id);
+        var role = (await repository.GetEmployeeAsync(session.UserId, ct))?.Role;
+        var accessToken = tokens.CreateAccessToken(session.UserId, session.CustomerId, session.Id, role);
         return new LoginTokens(accessToken, tokens.ExpiresInSeconds, refreshToken);
     }
 
@@ -98,7 +103,8 @@ public sealed class AuthService(
         var session = await repository.GetSessionByRefreshTokenHashAsync(Secrets.Sha256(refreshToken), ct);
         await EnsureSessionActiveAsync(session, ct);
 
-        var accessToken = tokens.CreateAccessToken(session!.UserId, session.CustomerId, session.Id);
+        var role = (await repository.GetEmployeeAsync(session!.UserId, ct))?.Role;
+        var accessToken = tokens.CreateAccessToken(session.UserId, session.CustomerId, session.Id, role);
         return new AccessTokenResult(accessToken, tokens.ExpiresInSeconds);
     }
 

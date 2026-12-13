@@ -1,6 +1,9 @@
+using EBank.BuildingBlocks.Audit;
 using EBank.BuildingBlocks.Events;
+using EBank.Cbs.Contracts.Enums;
 using EBank.Cbs.Domain;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 
 namespace EBank.Cbs.Infrastructure;
 
@@ -16,10 +19,67 @@ public sealed class CbsDbContext(DbContextOptions<CbsDbContext> options) : DbCon
     public DbSet<Session> Sessions => Set<Session>();
     public DbSet<UserDevice> UserDevices => Set<UserDevice>();
     public DbSet<InboxMessage> Inbox => Set<InboxMessage>();
+    public DbSet<AccountMandate> Mandates => Set<AccountMandate>();
+    public DbSet<Beneficiary> Beneficiaries => Set<Beneficiary>();
+    public DbSet<FxRate> FxRates => Set<FxRate>();
+    public DbSet<EmployeeReplica> Employees => Set<EmployeeReplica>();
+    public DbSet<AuditLogEntry> AuditLog => Set<AuditLogEntry>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema("cbs");
+
+        modelBuilder.Entity<AccountMandate>(b =>
+        {
+            b.HasKey(x => x.Id);
+            b.HasIndex(x => new { x.AccountId, x.UserId }).IsUnique().HasFilter("\"RemovedAt\" IS NULL");
+            b.HasIndex(x => x.UserId);
+            b.Property(x => x.Role).HasConversion<string>().HasMaxLength(20);
+            // Stored as a comma-separated list, e.g. "VIEW,CREATE_PAYMENTS".
+            b.Property(x => x.Permissions)
+                .HasConversion(
+                    v => string.Join(',', v),
+                    v => v.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(Enum.Parse<MandatePermission>).ToList(),
+                    new ValueComparer<List<MandatePermission>>(
+                        (a, c) => a!.SequenceEqual(c!), v => v.Aggregate(0, (h, p) => HashCode.Combine(h, p)), v => v.ToList()))
+                .HasMaxLength(100);
+        });
+
+        modelBuilder.Entity<Beneficiary>(b =>
+        {
+            b.HasKey(x => x.Id);
+            b.HasIndex(x => new { x.CustomerId, x.Iban }).IsUnique();
+            b.Property(x => x.Name).HasMaxLength(70);
+            b.Property(x => x.Iban).HasMaxLength(34);
+            b.Property(x => x.SwiftBic).HasMaxLength(11);
+        });
+
+        modelBuilder.Entity<FxRate>(b =>
+        {
+            b.HasKey(x => x.Id);
+            b.HasIndex(x => new { x.BaseCurrency, x.QuoteCurrency, x.ValidFrom }).IsUnique();
+            b.Property(x => x.BaseCurrency).HasMaxLength(3);
+            b.Property(x => x.QuoteCurrency).HasMaxLength(3);
+            b.Property(x => x.Rate).HasPrecision(18, 6);
+        });
+
+        modelBuilder.Entity<EmployeeReplica>(b =>
+        {
+            b.HasKey(x => x.UserId);
+            b.Property(x => x.FullName).HasMaxLength(100);
+            b.Property(x => x.Role).HasMaxLength(20);
+            b.HasData(DefaultEmployees.All);
+        });
+
+        modelBuilder.Entity<AuditLogEntry>(b =>
+        {
+            b.ToTable("audit_log");
+            b.HasKey(x => x.Id);
+            b.HasIndex(x => x.OccurredAt);
+            b.Property(x => x.Module).HasMaxLength(20);
+            b.Property(x => x.UserId).HasMaxLength(50);
+            b.Property(x => x.Action).HasMaxLength(100);
+        });
 
         modelBuilder.Entity<Account>(b =>
         {
@@ -85,6 +145,8 @@ public sealed class CbsDbContext(DbContextOptions<CbsDbContext> options) : DbCon
             b.Property(x => x.AmountEur).HasPrecision(18, 2);
             b.Property(x => x.FxRate).HasPrecision(18, 6);
             b.Property(x => x.IdempotencyKey).HasMaxLength(100);
+            b.Property(x => x.RejectionReason).HasMaxLength(500);
+            b.HasIndex(x => new { x.SourceAccountId, x.Status });
         });
 
         modelBuilder.Entity<CustomerReplica>(b =>

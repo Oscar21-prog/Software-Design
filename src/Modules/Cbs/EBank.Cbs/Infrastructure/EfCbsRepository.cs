@@ -1,3 +1,4 @@
+using EBank.BuildingBlocks.Audit;
 using EBank.BuildingBlocks.Events;
 using EBank.BuildingBlocks.Time;
 using EBank.Cbs.Application;
@@ -115,6 +116,138 @@ public sealed class EfCbsRepository(CbsDbContext db, IClock clock) : ICbsReposit
         db.UserDevices.FirstOrDefaultAsync(d => d.UserId == userId && d.DeviceName == deviceName, ct);
 
     public void Add(UserDevice device) => db.UserDevices.Add(device);
+
+    public async Task<(IReadOnlyList<HistoryRow> Rows, int Total)> GetHistoryAsync(
+        Guid accountId, HistoryFilter filter, int skip, int take, CancellationToken ct = default)
+    {
+        var own = db.Transactions.Where(t => t.AccountId == accountId);
+        // BR-11: internal transfers received by this account are read from the payer's transaction.
+        var received = db.Transactions.Where(t => t.ToAccountId == accountId && t.Type == TransactionType.INTERNAL
+                                                  && t.Status == TransactionStatus.COMPLETED);
+        if (filter.From is not null)
+        {
+            own = own.Where(t => t.CreatedAt >= filter.From);
+            received = received.Where(t => t.CreatedAt >= filter.From);
+        }
+        if (filter.To is not null)
+        {
+            own = own.Where(t => t.CreatedAt < filter.To);
+            received = received.Where(t => t.CreatedAt < filter.To);
+        }
+        if (filter.Type is not null)
+        {
+            own = own.Where(t => t.Type == filter.Type);
+            received = received.Where(t => t.Type == filter.Type);
+        }
+
+        var ownRows = await (from t in own
+                             join p in db.Payments on t.PaymentId equals p.Id into payments
+                             from p in payments.DefaultIfEmpty()
+                             select new { t, p }).ToListAsync(ct);
+        var receivedRows = await (from t in received
+                                  join p in db.Payments on t.PaymentId equals p.Id into payments
+                                  from p in payments.DefaultIfEmpty()
+                                  join a in db.Accounts on t.AccountId equals a.Id
+                                  select new { t, p, a.Iban }).ToListAsync(ct);
+
+        var rows = ownRows
+            .Select(r => new HistoryRow(r.t.Id, r.t.CreatedAt, r.t.CompletedAt, r.t.Type, r.t.Status, r.t.Amount,
+                r.t.Currency, r.t.CounterpartyName, r.t.CounterpartyIban, r.t.CounterpartyCountry, r.p?.Fee,
+                r.p?.FxRate, r.p?.Purpose, r.t.PaymentId, r.t.ReferenceId))
+            .Concat(receivedRows.Select(r => new HistoryRow(r.t.Id, r.t.CreatedAt, r.t.CompletedAt, r.t.Type,
+                r.t.Status, r.p?.Amount ?? -r.t.Amount, r.p?.Currency ?? r.t.Currency, null, r.Iban,
+                Iban.CountryOf(r.Iban), null, null, r.p?.Purpose, r.t.PaymentId, r.t.ReferenceId)))
+            .Where(r => filter.MinAmount is null || Math.Abs(r.Amount) >= filter.MinAmount)
+            .Where(r => filter.MaxAmount is null || Math.Abs(r.Amount) <= filter.MaxAmount)
+            .Where(r => string.IsNullOrWhiteSpace(filter.Query) || Matches(r, filter.Query!))
+            .OrderByDescending(r => r.CreatedAt).ThenBy(r => r.TransactionId)
+            .ToList();
+        return (rows.Skip(skip).Take(take).ToList(), rows.Count);
+    }
+
+    private static bool Matches(HistoryRow row, string query)
+    {
+        var q = query.Trim();
+        return (row.CounterpartyName?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false)
+               || (row.CounterpartyIban?.Contains(q.Replace(" ", ""), StringComparison.OrdinalIgnoreCase) ?? false)
+               || (row.Purpose?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false);
+    }
+
+    public async Task<(IReadOnlyList<Payment> Items, int Total)> ListPaymentsAsync(
+        IReadOnlyCollection<Guid> accountIds, PaymentStatus? status, int skip, int take, CancellationToken ct = default)
+    {
+        var query = db.Payments.Where(p => accountIds.Contains(p.SourceAccountId));
+        if (status is not null) query = query.Where(p => p.Status == status);
+        var total = await query.CountAsync(ct);
+        var items = await query.OrderByDescending(p => p.CreatedAt).Skip(skip).Take(take).ToListAsync(ct);
+        return (items, total);
+    }
+
+    public async Task<IReadOnlyList<Payment>> ListExpiredPendingApprovalsAsync(DateTimeOffset now, CancellationToken ct = default) =>
+        await db.Payments.Where(p => p.Status == PaymentStatus.PENDING_APPROVAL && p.ExpiresAt <= now).ToListAsync(ct);
+
+    public async Task<IReadOnlyList<Payment>> ListDueAmlRetriesAsync(DateTimeOffset now, CancellationToken ct = default) =>
+        await db.Payments.Where(p => p.NextAmlRetryAt != null && p.NextAmlRetryAt <= now).ToListAsync(ct);
+
+    public async Task<IReadOnlyList<AccountHold>> ListExpiredCardHoldsAsync(DateTimeOffset now, CancellationToken ct = default) =>
+        await db.Holds.Where(h => h.Status == HoldStatus.ACTIVE && h.ReferenceType == HoldReferenceType.CARD_AUTHORIZATION
+                                  && h.ExpiresAt != null && h.ExpiresAt <= now).ToListAsync(ct);
+
+    public Task<int> CountActiveHoldsAsync(Guid accountId, CancellationToken ct = default) =>
+        db.Holds.CountAsync(h => h.AccountId == accountId && h.Status == HoldStatus.ACTIVE, ct);
+
+    public Task<CustomerReplica?> GetIndividualReplicaByUserIdAsync(Guid userId, CancellationToken ct = default) =>
+        db.CustomerReplicas.FirstOrDefaultAsync(c => c.UserId == userId && !c.IsLegalEntity, ct);
+
+    public async Task<IReadOnlyList<AccountMandate>> ListActiveMandatesAsync(Guid accountId, CancellationToken ct = default) =>
+        await db.Mandates.Where(m => m.AccountId == accountId && m.RemovedAt == null).OrderBy(m => m.CreatedAt).ToListAsync(ct);
+
+    public Task<AccountMandate?> GetActiveMandateAsync(Guid accountId, Guid userId, CancellationToken ct = default) =>
+        db.Mandates.FirstOrDefaultAsync(m => m.AccountId == accountId && m.UserId == userId && m.RemovedAt == null, ct);
+
+    public async Task<IReadOnlyList<AccountMandate>> ListActiveMandatesByUserAsync(Guid userId, CancellationToken ct = default) =>
+        await db.Mandates.Where(m => m.UserId == userId && m.RemovedAt == null).ToListAsync(ct);
+
+    public void Add(AccountMandate mandate) => db.Mandates.Add(mandate);
+
+    public async Task<IReadOnlyList<Beneficiary>> ListBeneficiariesAsync(Guid customerId, string? search, CancellationToken ct = default)
+    {
+        var list = await db.Beneficiaries.Where(b => b.CustomerId == customerId).OrderBy(b => b.Name).ToListAsync(ct);
+        if (string.IsNullOrWhiteSpace(search)) return list;
+        var q = search.Trim();
+        return list.Where(b => b.Name.Contains(q, StringComparison.OrdinalIgnoreCase)
+                               || b.Iban.Contains(q.Replace(" ", ""), StringComparison.OrdinalIgnoreCase)).ToList();
+    }
+
+    public Task<Beneficiary?> GetBeneficiaryAsync(Guid id, CancellationToken ct = default) =>
+        db.Beneficiaries.FirstOrDefaultAsync(b => b.Id == id, ct);
+
+    public Task<Beneficiary?> GetBeneficiaryByIbanAsync(Guid customerId, string iban, CancellationToken ct = default) =>
+        db.Beneficiaries.FirstOrDefaultAsync(b => b.CustomerId == customerId && b.Iban == iban, ct);
+
+    public void Add(Beneficiary beneficiary) => db.Beneficiaries.Add(beneficiary);
+    public void Remove(Beneficiary beneficiary) => db.Beneficiaries.Remove(beneficiary);
+
+    public async Task<IReadOnlyList<FxRate>> ListLatestFxRatesAsync(DateTimeOffset at, CancellationToken ct = default)
+    {
+        var rates = await db.FxRates.Where(r => r.ValidFrom <= at).ToListAsync(ct);
+        return rates.GroupBy(r => (r.BaseCurrency, r.QuoteCurrency))
+            .Select(g => g.OrderByDescending(r => r.ValidFrom).First()).ToList();
+    }
+
+    public Task<bool> FxRatesExistFromAsync(DateTimeOffset validFrom, CancellationToken ct = default) =>
+        db.FxRates.AnyAsync(r => r.ValidFrom == validFrom, ct);
+
+    public void Add(FxRate rate) => db.FxRates.Add(rate);
+
+    public Task<EmployeeReplica?> GetEmployeeAsync(Guid userId, CancellationToken ct = default) =>
+        db.Employees.FirstOrDefaultAsync(e => e.UserId == userId, ct);
+
+    public void Add(AuditLogEntry entry) => db.AuditLog.Add(entry);
+
+    public async Task<IReadOnlyList<AuditLogEntry>> ListAuditAsync(Guid entityId, int take, CancellationToken ct = default) =>
+        await db.AuditLog.Where(e => e.Action.EndsWith(" " + entityId)).OrderByDescending(e => e.OccurredAt)
+            .Take(take).ToListAsync(ct);
 
     public async Task<bool> TryMarkEventProcessedAsync(Guid eventId, string consumer, CancellationToken ct = default)
     {

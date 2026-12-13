@@ -23,6 +23,12 @@ public static class CbsErrors
     public static EBankException InvalidState(string message) => new("INVALID_STATE", message, 409);
     public static EBankException VersionConflict() => new("VERSION_CONFLICT", "The data was changed by another request. Try again.", 409);
 
+    public static EBankException SameUserApproval() => new("SAME_USER_APPROVAL", "A payment cannot be approved by the user who created it.", 403);
+    public static EBankException LastAdmin(string message) => new("LAST_ADMIN", message, 409);
+    public static EBankException AccountNotEmpty() => new("ACCOUNT_NOT_EMPTY", "Account cannot be closed: balance must be zero and no active holds.", 409);
+    public static EBankException MandateUserInvalid() => new("MANDATE_USER_INVALID", "Assigned user must have an active and verified KYC status.", 422);
+    public static EBankException GatewayUnavailable() => new("GATEWAY_UNAVAILABLE", "The payment network did not answer.", 502);
+
     public static EBankException InsufficientFunds() => new("INSUFFICIENT_FUNDS", "Insufficient available balance or daily limit exceeded.", 422);
     public static EBankException DailyLimitExceeded() => new("DAILY_LIMIT_EXCEEDED", "Insufficient available balance or daily limit exceeded.", 422);
 }
