@@ -757,7 +757,7 @@ export function AmlQueueBackofficePage() {
       <div className="eb-card">
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '.65rem', alignItems: 'end' }}>
           <div className="eb-field" style={{ marginBottom: 0, gridColumn: 'span 2' }}>
-            <label className="eb-label" htmlFor="aml-search">{t('common.search')}</label>
+            <label className="eb-label" htmlFor="aml-search">{t('amlMod.searchLabel')}</label>
             <input
               id="aml-search"
               type="search"
