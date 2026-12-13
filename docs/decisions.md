@@ -137,3 +137,67 @@
 - **Decision:** `DatabaseInitializer` runs on `EBank.Host` startup for relational providers, executes `CREATE SCHEMA IF NOT EXISTS` per module schema, runs `MigrateAsync()` on contexts with migrations (`Cards`, `Loans`), and invokes `IRelationalDatabaseCreator.CreateTablesAsync()` idempotently on schema-first contexts.
 - **Deviation from spec:** yes (DV-1)
 - **Author / date:** Óscar Marín, 2026-12-10
+
+
+---
+
+## D-016 — Access to legal-entity accounts through mandates
+- **Spec reference:** §8.4, §8.5.1 (F1 steps 3-4), §8.8 (AccountMandate), CBS-02
+- **Problem:** At sign-in CRM returns the user's own individual customer, so the token never carries the company's customer id. The spec does not say how a corporate user reaches the accounts of a company.
+- **Decision:** An individual owns their accounts and has every right on them. Accounts of a legal entity are reached only through an active `AccountMandate` of the user: `VIEW` (or any mandate) to see, `CREATE_PAYMENTS` to create payments, `APPROVE_PAYMENTS` to approve them, role `ADMIN` to change mandates. `GET /api/v1/accounts` lists own accounts plus accounts with a mandate. An account without access answers `ACCOUNT_NOT_FOUND` ("no such account or no access", §8.10.4). The account DTO gets the added field `permissions` so the app can hide Transfer without `CREATE_PAYMENTS` (W-CBS-04).
+- **Deviation from spec:** no (added response field only)
+- **Author / date:** Víctor Castañeda, 2026-12-13
+
+---
+
+## D-017 — Opening an account of a legal entity
+- **Spec reference:** §8.5.1 (F1 step 1), §8.10.1 `POST /api/v1/accounts`, F1 alternative 1C
+- **Problem:** The request has only `type` and `currency`, so it cannot say which company the account is for, and a new company account would have no ADMIN, which 1C forbids.
+- **Decision:** `POST /api/v1/accounts` accepts an optional `customerId`. When it is set, it must be a legal entity whose registered user (the CRM company's `userId`) is the caller, ACTIVE with KYC APPROVED. The caller receives an `ADMIN` mandate with all three permissions and `MANDATE_CHANGED` is published. Without `customerId` the account is opened for the caller's own customer, as before.
+- **Deviation from spec:** no (added optional request field)
+- **Author / date:** Víctor Castañeda, 2026-12-13
+
+---
+
+## D-018 — Currencies of internal transfers; SEPA/SWIFT only to other banks
+- **Spec reference:** BR-06, BR-11, §8.5.2, PAY-01, PAY-02, PAY-03, PAY-06
+- **Problem:** The spec converts "if the payment currency differs from the account currency" but does not say in which currency the recipient of an internal transfer is credited, nor what happens when a SEPA/SWIFT payment targets an IBAN of this bank.
+- **Decision:** An internal transfer must be in the recipient account's currency; the recipient is credited exactly the amount and the payer is debited `amount × fxRate` (bank rate + 1.0 %) in the source currency. The source `Transaction.amount` is that converted principal (negative), and the fee stays on the payment (as `GET /internal/cbs/transactions` returns it "with fee and fxRate from the payment"). A SEPA or SWIFT payment to an IBAN of this bank is rejected with `VALIDATION_ERROR` ("use an internal transfer").
+- **Deviation from spec:** no
+- **Author / date:** Víctor Castañeda, 2026-12-13
+
+---
+
+## D-019 — Payment gateway mock: outgoing confirmation and incoming messages
+- **Spec reference:** §8.5.2 (F2 step 5, alternative 2E, incoming payments), §8.9 Payment Gateway Interface, DV-4
+- **Problem:** The networks are mocked (§1.4), but the spec defines no endpoint through which the mocked network delivers an incoming SEPA/SWIFT payment, and no way to trigger a gateway error for testing.
+- **Decision:** `IPaymentGateway` is mocked by `MockPaymentGateway`: every message is confirmed, except when the purpose contains `GATEWAY_ERROR` (gives `TRANSACTION_FAILED` with reason `GATEWAY_ERROR`). No answer within 60 s counts as a gateway error. Incoming messages arrive at the mock endpoint `POST /gateway/v1/incoming` (open, like the Cards network mock of §9.9.2). They are credited if the account is OPEN or FROZEN, otherwise answered `RETURNED`; an amount in another currency is converted at the CBS rate without markup; a repeated `messageId` returns the first result (BR-12).
+- **Deviation from spec:** yes (DV-4, mock endpoint)
+- **Author / date:** Víctor Castañeda, 2026-12-13
+
+---
+
+## D-020 — MANDATE_CHANGED for a removed mandate
+- **Spec reference:** §8.10.3 `MANDATE_CHANGED` ("Mandate saved or removed")
+- **Problem:** The payload (userId, accountId, iban, role, permissions) has no field saying the mandate was removed.
+- **Decision:** A removed mandate is published with its last role and an empty `permissions` list. No field is added to the event.
+- **Deviation from spec:** no
+- **Author / date:** Víctor Castañeda, 2026-12-13
+
+---
+
+## D-021 — Employee login and role claim
+- **Spec reference:** §8.5.6 (F6, "Employees log in to the back-office with the same flow"), §8.8 EmployeeReplica
+- **Problem:** CBS must put the employee role into the token, but the Employee default data is not defined anywhere in the code yet, and `POST /internal/crm/users/authenticate` answers `CUSTOMER_NOT_FOUND` for a user without an individual customer.
+- **Decision:** CBS keeps `EmployeeReplica` with five default employees (fixed user ids `e0000000-0000-0000-0000-00000000000{1..5}` for SUPPORT, COMPLIANCE, LOAN_OFFICER, ACCOUNTANT, ADMIN). At login, if the user is in `EmployeeReplica`, CBS creates a session without customer and writes the claim `role` into the access token (the claim name the AML, Accounting and Notification controllers already read). Any CRM 404 gives the neutral "Sign-in failed." **Needed from CRM (Jaime):** seed employee users with these ids and let `authenticate` succeed for them. **Needed from AML (Martín):** use the same ids in the AML Employee data.
+- **Deviation from spec:** no
+- **Author / date:** Víctor Castañeda, 2026-12-13
+
+---
+
+## D-022 — Read endpoints for the account administration screen
+- **Spec reference:** §8.5.5 (F5), §8.7.5 W-CBS-10, §8.10.2
+- **Problem:** W-CBS-10 shows the account box (IBAN, status, customer, balance, number and total of ACTIVE holds) and the last audit entries, but §8.10.2 only has the two PATCH endpoints.
+- **Decision:** Added `GET /api/v1/admin/accounts?iban=` and `GET /api/v1/admin/accounts/{id}` for SUPPORT and ADMIN, returning that box and the last 20 audit entries of the account. Status and limit changes write `AuditLogEntry` rows (user, time, action, old value, new value) in `cbs.audit_log`; the reason is stored with the new value.
+- **Deviation from spec:** no (read-only endpoints for a specified screen)
+- **Author / date:** Víctor Castañeda, 2026-12-13
