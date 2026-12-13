@@ -21,10 +21,17 @@ public sealed class AmlCaseService(
     private const int DefaultFiuTimeoutSec = 10;
 
     /// <summary>
-    /// AML-06: Returns paginated alert queue sorted by riskScore (default descending) or createdAt.
+    /// AML-06 &amp; AML-13: Returns paginated alert queue with filters (status, ruleCode, minScore,
+    /// maxScore, from, to, q by customer name/IBAN/alert ID) sorted by riskScore or createdAt.
     /// </summary>
     public async Task<AlertQueuePageDto> GetAlertQueueAsync(
         string? status = null,
+        string? ruleCode = null,
+        int? minScore = null,
+        int? maxScore = null,
+        DateTimeOffset? from = null,
+        DateTimeOffset? to = null,
+        string? q = null,
         string? sort = null,
         int page = 0,
         int size = 50,
@@ -34,6 +41,14 @@ public sealed class AmlCaseService(
             throw AmlErrors.Validation("page must be 0 or greater.");
         if (size < 1 || size > 200)
             throw AmlErrors.Validation("size must be between 1 and 200.");
+        if (minScore is < 0 or > 100)
+            throw AmlErrors.Validation("minScore must be between 0 and 100.");
+        if (maxScore is < 0 or > 100)
+            throw AmlErrors.Validation("maxScore must be between 0 and 100.");
+        if (minScore.HasValue && maxScore.HasValue && minScore.Value > maxScore.Value)
+            throw AmlErrors.Validation("minScore cannot be greater than maxScore.");
+        if (from.HasValue && to.HasValue && from.Value > to.Value)
+            throw AmlErrors.Validation("from cannot be later than to.");
 
         var alertStatus = AlertStatus.NEW;
         if (!string.IsNullOrWhiteSpace(status))
@@ -44,7 +59,20 @@ public sealed class AmlCaseService(
 
         var (sortField, descending) = ParseSort(sort);
 
-        var (alerts, totalItems) = await repository.ListAlertsAsync(alertStatus, sortField, descending, page, size, ct);
+        var filter = new AlertQueueFilter(
+            Status: alertStatus,
+            RuleCode: string.IsNullOrWhiteSpace(ruleCode) ? null : ruleCode.Trim(),
+            MinScore: minScore,
+            MaxScore: maxScore,
+            From: from,
+            To: to,
+            Query: string.IsNullOrWhiteSpace(q) ? null : q.Trim(),
+            SortField: sortField,
+            Descending: descending,
+            Page: page,
+            Size: size);
+
+        var (alerts, totalItems) = await repository.ListAlertsAsync(filter, ct);
 
         var txById = await repository.GetTransactionsByIdsAsync(alerts.Select(a => a.ReferenceId), ct);
         var customerById = await repository.GetCustomersByIdsAsync(alerts.Select(a => a.CustomerId), ct);

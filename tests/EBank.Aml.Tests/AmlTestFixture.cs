@@ -58,6 +58,7 @@ public sealed class AmlTestFixture : IDisposable
     public AmlAuditService Audit { get; }
     public AmlCaseService Cases { get; }
     public TransactionCompletedHandler OnTransactionCompleted { get; }
+    public CardTransactionAuthorizedHandler OnCardTransactionAuthorized { get; }
     public AmlScreeningFailedHandler OnAmlScreeningFailed { get; }
     public ScreeningRequestedHandler OnScreeningRequested { get; }
     public KycApprovedHandler OnKycApproved { get; }
@@ -76,6 +77,7 @@ public sealed class AmlTestFixture : IDisposable
         Audit = new AmlAuditService(Repository, Clock);
         Cases = new AmlCaseService(Repository, Audit, FiuClient, EventBus, Clock);
         OnTransactionCompleted = new TransactionCompletedHandler(Repository, Clock);
+        OnCardTransactionAuthorized = new CardTransactionAuthorizedHandler(Repository, Clock);
         OnAmlScreeningFailed = new AmlScreeningFailedHandler(Repository, Clock);
         OnScreeningRequested = new ScreeningRequestedHandler(Repository, EventBus, Clock);
         OnKycApproved = new KycApprovedHandler(Repository, Clock);
@@ -140,7 +142,8 @@ public sealed class AmlTestFixture : IDisposable
         Guid? referenceId = null,
         DateTimeOffset? createdAt = null,
         string currency = "EUR",
-        Guid? initiatedByUserId = null)
+        Guid? initiatedByUserId = null,
+        string? counterpartyIban = null)
     {
         var formatted = amountEur.ToString("F2", CultureInfo.InvariantCulture);
         return new ScreeningRequest(
@@ -154,7 +157,7 @@ public sealed class AmlTestFixture : IDisposable
             Currency: currency,
             AmountEur: formatted,
             CounterpartyName: "Beneficiary",
-            CounterpartyIban: source == ScreeningSource.CARD ? null : "LT121000011101001000",
+            CounterpartyIban: source == ScreeningSource.CARD ? null : (counterpartyIban ?? "LT121000011101001000"),
             CounterpartyCountry: country,
             CreatedAt: createdAt ?? Clock.UtcNow);
     }

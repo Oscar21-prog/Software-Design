@@ -1,8 +1,10 @@
+using System.Globalization;
 using EBank.Aml.Contracts.Enums;
 using EBank.Aml.Contracts.Events;
 using EBank.Aml.Domain;
 using EBank.BuildingBlocks.Events;
 using EBank.BuildingBlocks.Time;
+using EBank.Cards.Contracts.Events;
 using EBank.Cbs.Contracts.Enums;
 using EBank.Cbs.Contracts.Events;
 using EBank.Crm.Contracts.Events;
@@ -79,57 +81,131 @@ public sealed class TransactionCompletedHandler(IAmlRepository repository, ICloc
         };
         repository.Add(tx);
 
-        // F1 A5: check unscreened outgoing transaction against active rules; alert has held = false.
+        // F1 A5 / AML-04: check unscreened outgoing transaction against active rules; alert has held = false.
         if (direction == Domain.TransactionDirection.OUTGOING)
         {
-            var customer = await repository.GetCustomerAsync(@event.CustomerId, ct);
-            var riskLevel = customer?.KycRiskLevel ?? Domain.RiskLevel.LOW;
-            var activeRules = await repository.ListActiveRulesAsync(ct);
-            var highRiskCountries = await repository.GetHighRiskCountryCodesAsync(ct);
-            var scoringConfig = AmlScoringConfig.FromDictionary(await repository.GetConfigAsync(ct));
-
-            IReadOnlyList<AmlTransaction> recentOutgoing = [];
-            var maxPeriodHours = activeRules
-                .Where(r => r.Type == RuleType.VELOCITY && r.PeriodHours is > 0)
-                .Select(r => r.PeriodHours!.Value)
-                .DefaultIfEmpty(0)
-                .Max();
-            if (maxPeriodHours > 0)
-            {
-                recentOutgoing = await repository.ListCompletedOutgoingSinceAsync(
-                    @event.CustomerId,
-                    now.AddHours(-maxPeriodHours),
-                    now,
-                    ct);
-            }
-
-            var eval = AmlRuleEvaluator.Evaluate(
-                new RuleEvaluationInput(tx.Id, amountEur, country ?? string.Empty, now, riskLevel, recentOutgoing),
-                activeRules,
-                highRiskCountries,
-                scoringConfig);
-
-            if (eval.MatchedRules.Count > 0 && await repository.GetAlertByReferenceIdAsync(tx.Id, ct) is null)
-            {
-                var openCase = await repository.GetOpenCaseByCustomerAsync(@event.CustomerId, ct);
-                repository.Add(new AmlAlert
-                {
-                    Id = Guid.NewGuid(),
-                    ReferenceId = tx.Id,
-                    Source = ScreeningSource.PAYMENT,
-                    CustomerId = @event.CustomerId,
-                    CaseId = openCase?.Id,
-                    RiskScore = eval.RiskScore,
-                    RuleCodes = eval.MatchedRules.Select(r => r.Code).ToList(),
-                    Reason = AlertReason.RULE_MATCH,
-                    Held = false, // F1 A5: already executed, nothing is held
-                    Status = openCase is not null ? AlertStatus.IN_CASE : AlertStatus.NEW,
-                    CreatedAt = now
-                });
-            }
+            await PostExecutionScreeningHelper.ScreenUnscreenedOutgoingAsync(repository, tx, now, ct);
         }
 
         await repository.SaveChangesAsync(ct);
+    }
+}
+
+/// <summary>
+/// Consumes CARD_TRANSACTION_AUTHORIZED from Cards (AML-04; spec §11.3.1 A5/A6, §11.8.3):
+/// updates AmlTransaction if already screened, or persists and evaluates active rules (including R2)
+/// for unscreened card transactions (e.g., &lt;= 1,000 EUR fallback), creating an alert with held = false.
+/// </summary>
+public sealed class CardTransactionAuthorizedHandler(IAmlRepository repository, IClock clock)
+    : IIntegrationEventHandler<CardTransactionAuthorizedEvent>
+{
+    public async Task HandleAsync(Guid eventId, CardTransactionAuthorizedEvent @event, CancellationToken ct = default)
+    {
+        if (!await repository.TryMarkEventProcessedAsync(eventId, nameof(CardTransactionAuthorizedHandler), ct))
+            return;
+
+        var existing = await repository.GetTransactionAsync(@event.CardAuthorizationId, ct);
+        if (existing is not null)
+        {
+            existing.Status = AmlTransactionStatus.COMPLETED;
+            if (string.IsNullOrWhiteSpace(existing.CounterpartyName) && !string.IsNullOrWhiteSpace(@event.MerchantName))
+                existing.CounterpartyName = @event.MerchantName.Trim();
+            if (string.IsNullOrWhiteSpace(existing.CounterpartyCountry) && !string.IsNullOrWhiteSpace(@event.MerchantCountry))
+                existing.CounterpartyCountry = @event.MerchantCountry.Trim().ToUpperInvariant();
+
+            await repository.SaveChangesAsync(ct);
+            return;
+        }
+
+        var now = clock.UtcNow;
+        var amount = ParseAmount(@event.Amount);
+        var amountEur = ParseAmount(@event.AmountEur);
+        var country = @event.MerchantCountry?.Trim().ToUpperInvariant();
+
+        var tx = new AmlTransaction
+        {
+            Id = @event.CardAuthorizationId,
+            Source = ScreeningSource.CARD,
+            CustomerId = @event.CustomerId,
+            AccountId = null,
+            InitiatedByUserId = @event.UserId,
+            Direction = Domain.TransactionDirection.OUTGOING,
+            Amount = amount,
+            Currency = string.IsNullOrWhiteSpace(@event.Currency) ? "EUR" : @event.Currency.Trim().ToUpperInvariant(),
+            AmountEur = amountEur,
+            CounterpartyName = @event.MerchantName?.Trim(),
+            CounterpartyIban = null,
+            CounterpartyCountry = country,
+            Status = AmlTransactionStatus.COMPLETED,
+            CreatedAt = now
+        };
+        repository.Add(tx);
+
+        // AML-04 / F1 A5 & A6: screen unscreened card transaction against all active rules; held = false.
+        await PostExecutionScreeningHelper.ScreenUnscreenedOutgoingAsync(repository, tx, now, ct);
+
+        await repository.SaveChangesAsync(ct);
+    }
+
+    private static decimal ParseAmount(string? raw) =>
+        decimal.TryParse(raw, NumberStyles.Number, CultureInfo.InvariantCulture, out var parsed)
+            ? Math.Abs(parsed)
+            : 0m;
+}
+
+internal static class PostExecutionScreeningHelper
+{
+    public static async Task ScreenUnscreenedOutgoingAsync(
+        IAmlRepository repository,
+        AmlTransaction tx,
+        DateTimeOffset now,
+        CancellationToken ct)
+    {
+        var customer = await repository.GetCustomerAsync(tx.CustomerId, ct);
+        var riskLevel = customer?.KycRiskLevel ?? Domain.RiskLevel.LOW;
+        var activeRules = await repository.ListActiveRulesAsync(ct);
+        var highRiskCountries = await repository.GetHighRiskCountryCodesAsync(ct);
+        var scoringConfig = AmlScoringConfig.FromDictionary(await repository.GetConfigAsync(ct));
+
+        IReadOnlyList<AmlTransaction> recentOutgoing = [];
+        var maxPeriodHours = activeRules
+            .Where(r => r.Type == RuleType.VELOCITY && r.PeriodHours is > 0)
+            .Select(r => r.PeriodHours!.Value)
+            .DefaultIfEmpty(0)
+            .Max();
+        if (maxPeriodHours > 0)
+        {
+            recentOutgoing = await repository.ListCompletedOutgoingSinceAsync(
+                tx.CustomerId,
+                now.AddHours(-maxPeriodHours),
+                now,
+                ct);
+        }
+
+        var eval = AmlRuleEvaluator.Evaluate(
+            new RuleEvaluationInput(tx.Id, tx.AmountEur, tx.CounterpartyCountry ?? string.Empty, now, riskLevel, recentOutgoing),
+            activeRules,
+            highRiskCountries,
+            scoringConfig);
+
+        if (eval.MatchedRules.Count > 0 && await repository.GetAlertByReferenceIdAsync(tx.Id, ct) is null)
+        {
+            var openCase = await repository.GetOpenCaseByCustomerAsync(tx.CustomerId, ct);
+            repository.Add(new AmlAlert
+            {
+                Id = Guid.NewGuid(),
+                ReferenceId = tx.Id,
+                Source = tx.Source,
+                CustomerId = tx.CustomerId,
+                CaseId = openCase?.Id,
+                RiskScore = eval.RiskScore,
+                RuleCodes = eval.MatchedRules.Select(r => r.Code).ToList(),
+                Reason = AlertReason.RULE_MATCH,
+                Held = false, // F1 A5/A6: already executed, nothing is held
+                Status = openCase is not null ? AlertStatus.IN_CASE : AlertStatus.NEW,
+                CreatedAt = now
+            });
+        }
     }
 }
 

@@ -2,6 +2,20 @@ using EBank.Aml.Domain;
 
 namespace EBank.Aml.Application;
 
+public sealed record AlertQueueFilter(
+    AlertStatus Status,
+    string? RuleCode,
+    int? MinScore,
+    int? MaxScore,
+    DateTimeOffset? From,
+    DateTimeOffset? To,
+    string? Query,
+    string SortField,
+    bool Descending,
+    int Page,
+    int Size
+);
+
 public interface IAmlRepository
 {
     Task<AmlTransaction?> GetTransactionAsync(Guid referenceId, CancellationToken ct = default);
@@ -13,11 +27,7 @@ public interface IAmlRepository
     Task<AmlAlert?> GetAlertByIdAsync(Guid alertId, CancellationToken ct = default);
     Task<AmlAlert?> GetAlertByReferenceIdAsync(Guid referenceId, CancellationToken ct = default);
     Task<(IReadOnlyList<AmlAlert> Items, int TotalItems)> ListAlertsAsync(
-        AlertStatus status,
-        string sortField,
-        bool descending,
-        int page,
-        int size,
+        AlertQueueFilter filter,
         CancellationToken ct = default);
     Task<IReadOnlyList<AmlAlert>> ListNewAlertsByCustomerAsync(Guid customerId, CancellationToken ct = default);
     Task<IReadOnlyList<AmlAlert>> ListAlertsByCaseIdAsync(Guid caseId, CancellationToken ct = default);

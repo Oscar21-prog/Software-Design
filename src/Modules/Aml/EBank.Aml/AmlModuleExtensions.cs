@@ -2,6 +2,7 @@ using EBank.Aml.Application;
 using EBank.Aml.Contracts.Internal;
 using EBank.Aml.Infrastructure;
 using EBank.BuildingBlocks.Events;
+using EBank.Cards.Contracts.Events;
 using EBank.Cbs.Contracts.Events;
 using EBank.Crm.Contracts.Events;
 using EBank.Kyc.Contracts.Events;
@@ -27,6 +28,7 @@ public static class AmlModuleExtensions
 
         // Event consumers (spec §11.8.3)
         services.AddScoped<IIntegrationEventHandler<TransactionCompletedEvent>, TransactionCompletedHandler>();
+        services.AddScoped<IIntegrationEventHandler<CardTransactionAuthorizedEvent>, CardTransactionAuthorizedHandler>();
         services.AddScoped<IIntegrationEventHandler<AmlScreeningFailedEvent>, AmlScreeningFailedHandler>();
         services.AddScoped<IIntegrationEventHandler<ScreeningRequestedEvent>, ScreeningRequestedHandler>();
         services.AddScoped<IIntegrationEventHandler<KycApprovedEvent>, KycApprovedHandler>();

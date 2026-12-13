@@ -39,13 +39,19 @@ public sealed class AmlController(AmlCaseService caseService) : ControllerBase
     [HttpGet("alerts")]
     public async Task<ActionResult<AlertQueuePageDto>> GetAlerts(
         [FromQuery] string? status = null,
+        [FromQuery] string? ruleCode = null,
+        [FromQuery] int? minScore = null,
+        [FromQuery] int? maxScore = null,
+        [FromQuery] DateTimeOffset? from = null,
+        [FromQuery] DateTimeOffset? to = null,
+        [FromQuery] string? q = null,
         [FromQuery] string? sort = null,
         [FromQuery] int page = 0,
         [FromQuery] int size = 50,
         CancellationToken ct = default)
     {
         RequireComplianceEmployeeId();
-        var result = await caseService.GetAlertQueueAsync(status, sort, page, size, ct);
+        var result = await caseService.GetAlertQueueAsync(status, ruleCode, minScore, maxScore, from, to, q, sort, page, size, ct);
         return Ok(result);
     }
 

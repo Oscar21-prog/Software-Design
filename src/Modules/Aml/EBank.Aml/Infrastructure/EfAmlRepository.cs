@@ -49,30 +49,95 @@ public sealed class EfAmlRepository(AmlDbContext db, IClock clock) : IAmlReposit
         db.Alerts.FirstOrDefaultAsync(a => a.ReferenceId == referenceId, ct);
 
     public async Task<(IReadOnlyList<AmlAlert> Items, int TotalItems)> ListAlertsAsync(
-        AlertStatus status,
-        string sortField,
-        bool descending,
-        int page,
-        int size,
+        AlertQueueFilter filter,
         CancellationToken ct = default)
     {
-        var query = db.Alerts.Where(a => a.Status == status);
-        var total = await query.CountAsync(ct);
+        var query = db.Alerts.Where(a => a.Status == filter.Status);
 
-        IOrderedQueryable<AmlAlert> ordered = (sortField, descending) switch
+        if (filter.MinScore.HasValue)
+            query = query.Where(a => a.RiskScore >= filter.MinScore.Value);
+        if (filter.MaxScore.HasValue)
+            query = query.Where(a => a.RiskScore <= filter.MaxScore.Value);
+        if (filter.From.HasValue)
+            query = query.Where(a => a.CreatedAt >= filter.From.Value);
+        if (filter.To.HasValue)
+            query = query.Where(a => a.CreatedAt <= filter.To.Value);
+
+        var hasRuleFilter = !string.IsNullOrWhiteSpace(filter.RuleCode);
+        var hasSearchFilter = !string.IsNullOrWhiteSpace(filter.Query);
+
+        if (!hasRuleFilter && !hasSearchFilter)
         {
-            ("createdAt", true) => query.OrderByDescending(a => a.CreatedAt).ThenByDescending(a => a.RiskScore),
-            ("createdAt", false) => query.OrderBy(a => a.CreatedAt).ThenByDescending(a => a.RiskScore),
-            ("riskScore", false) => query.OrderBy(a => a.RiskScore).ThenByDescending(a => a.CreatedAt),
-            _ => query.OrderByDescending(a => a.RiskScore).ThenByDescending(a => a.CreatedAt)
+            var total = await query.CountAsync(ct);
+
+            IOrderedQueryable<AmlAlert> ordered = (filter.SortField, filter.Descending) switch
+            {
+                ("createdAt", true) => query.OrderByDescending(a => a.CreatedAt).ThenByDescending(a => a.RiskScore),
+                ("createdAt", false) => query.OrderBy(a => a.CreatedAt).ThenByDescending(a => a.RiskScore),
+                ("riskScore", false) => query.OrderBy(a => a.RiskScore).ThenByDescending(a => a.CreatedAt),
+                _ => query.OrderByDescending(a => a.RiskScore).ThenByDescending(a => a.CreatedAt)
+            };
+
+            var paged = await ordered
+                .Skip(filter.Page * filter.Size)
+                .Take(filter.Size)
+                .ToListAsync(ct);
+
+            return (paged, total);
+        }
+
+        // AML-13: ruleCode (JSON column) and q (alert ID, customer name, or counterparty IBAN)
+        // are evaluated cleanly across both PostgreSQL and EF InMemory.
+        var candidates = await query.ToListAsync(ct);
+
+        if (hasRuleFilter)
+        {
+            var targetRule = filter.RuleCode!.Trim();
+            candidates = candidates
+                .Where(a => a.RuleCodes.Any(code => string.Equals(code, targetRule, StringComparison.OrdinalIgnoreCase)))
+                .ToList();
+        }
+
+        if (hasSearchFilter && candidates.Count > 0)
+        {
+            var term = filter.Query!.Trim();
+            var txById = await GetTransactionsByIdsAsync(candidates.Select(a => a.ReferenceId), ct);
+            var customerById = await GetCustomersByIdsAsync(candidates.Select(a => a.CustomerId), ct);
+
+            candidates = candidates.Where(a =>
+            {
+                if (a.Id.ToString().Contains(term, StringComparison.OrdinalIgnoreCase))
+                    return true;
+
+                if (customerById.TryGetValue(a.CustomerId, out var customer)
+                    && !string.IsNullOrWhiteSpace(customer.Name)
+                    && customer.Name.Contains(term, StringComparison.OrdinalIgnoreCase))
+                    return true;
+
+                if (txById.TryGetValue(a.ReferenceId, out var tx)
+                    && !string.IsNullOrWhiteSpace(tx.CounterpartyIban)
+                    && tx.CounterpartyIban.Contains(term, StringComparison.OrdinalIgnoreCase))
+                    return true;
+
+                return false;
+            }).ToList();
+        }
+
+        var orderedList = (filter.SortField, filter.Descending) switch
+        {
+            ("createdAt", true) => candidates.OrderByDescending(a => a.CreatedAt).ThenByDescending(a => a.RiskScore),
+            ("createdAt", false) => candidates.OrderBy(a => a.CreatedAt).ThenByDescending(a => a.RiskScore),
+            ("riskScore", false) => candidates.OrderBy(a => a.RiskScore).ThenByDescending(a => a.CreatedAt),
+            _ => candidates.OrderByDescending(a => a.RiskScore).ThenByDescending(a => a.CreatedAt)
         };
 
-        var items = await ordered
-            .Skip(page * size)
-            .Take(size)
-            .ToListAsync(ct);
+        var totalFiltered = candidates.Count;
+        var items = orderedList
+            .Skip(filter.Page * filter.Size)
+            .Take(filter.Size)
+            .ToList();
 
-        return (items, total);
+        return (items, totalFiltered);
     }
 
     public async Task<IReadOnlyList<AmlAlert>> ListNewAlertsByCustomerAsync(Guid customerId, CancellationToken ct = default) =>
