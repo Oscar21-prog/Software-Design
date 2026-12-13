@@ -2,12 +2,14 @@ using System.Text.Json.Serialization;
 
 namespace EBank.Crm.Contracts.Enums;
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum CustomerType
 {
     INDIVIDUAL,
     LEGAL_ENTITY
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum CustomerStatus
 {
     PROSPECT,
@@ -18,6 +20,7 @@ public enum CustomerStatus
     CLOSED
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum UserStatus
 {
     PENDING,
@@ -32,6 +35,7 @@ public enum Language
     EN
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum AddressType
 {
     RESIDENCE,
@@ -39,6 +43,7 @@ public enum AddressType
     MAILING
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum RepRole
 {
     DIRECTOR,
@@ -46,6 +51,7 @@ public enum RepRole
     PROCURATOR
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum ConsentPurpose
 {
     DATA_PROCESSING,
@@ -53,6 +59,7 @@ public enum ConsentPurpose
     E_STATEMENTS
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum ChangeType
 {
     STATUS,
@@ -62,6 +69,7 @@ public enum ChangeType
     STRUCTURE
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum KycStatus
 {
     NONE,
@@ -71,6 +79,7 @@ public enum KycStatus
     EXPIRED
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum RiskLevel
 {
     LOW,
@@ -78,6 +87,7 @@ public enum RiskLevel
     HIGH
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum StatusReason
 {
     KYC_EXPIRED,
@@ -89,6 +99,7 @@ public enum StatusReason
     OTHER
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum SensitiveFieldGroup
 {
     NAME,
@@ -98,4 +109,3 @@ public enum SensitiveFieldGroup
     ADDRESS,
     STRUCTURE
 }
-

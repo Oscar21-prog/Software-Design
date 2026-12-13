@@ -1,5 +1,8 @@
+using System.Text.Json.Serialization;
+
 namespace EBank.Kyc.Contracts.Enums;
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum CaseType
 {
     ONBOARDING,
@@ -7,6 +10,7 @@ public enum CaseType
     CHANGE_REVIEW
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum CaseStatus
 {
     DRAFT,
@@ -20,6 +24,7 @@ public enum CaseStatus
     EXPIRED
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum RiskLevel
 {
     LOW,
@@ -27,12 +32,14 @@ public enum RiskLevel
     HIGH
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum SubjectType
 {
     INDIVIDUAL,
     LEGAL_ENTITY
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum PartyRole
 {
     SUBJECT,
@@ -40,6 +47,7 @@ public enum PartyRole
     UBO
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum DocType
 {
     PASSPORT,
@@ -51,6 +59,7 @@ public enum DocType
     UBO_DECLARATION
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum DocStatus
 {
     UPLOADED,
@@ -59,6 +68,7 @@ public enum DocStatus
     EXPIRED
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum CheckType
 {
     IDENTITY_DOC,
@@ -69,6 +79,7 @@ public enum CheckType
     UBO_MATCH
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum CheckResult
 {
     PASS,
@@ -77,6 +88,7 @@ public enum CheckResult
     ERROR
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum Decision
 {
     APPROVE,
@@ -84,6 +96,7 @@ public enum Decision
     REQUEST_INFO
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum RejectReason
 {
     SANCTIONS_MATCH,
@@ -92,6 +105,7 @@ public enum RejectReason
     OTHER
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum RuleFactor
 {
     COUNTRY,
@@ -100,4 +114,3 @@ public enum RuleFactor
     PEP,
     CHECK_RESULT
 }
-

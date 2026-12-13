@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using EBank.Crm.Contracts.Enums;
 
 namespace EBank.Crm.Domain;
@@ -74,6 +75,7 @@ public sealed class RegistrationSession
     public bool IsCompleted { get; set; }
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum ActorType
 {
     CUSTOMER,
@@ -128,12 +130,14 @@ public sealed class BeneficialOwner
     public DateOnly? ValidTo { get; set; }
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum DataRequestType
 {
     EXPORT,
     ERASURE
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum DataRequestStatus
 {
     OPEN,

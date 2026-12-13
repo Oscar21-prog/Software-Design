@@ -1,7 +1,9 @@
+using System.Text.Json.Serialization;
 using EBank.Kyc.Contracts.Enums;
 
 namespace EBank.Kyc.Domain;
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum KycActorType
 {
     CUSTOMER,
@@ -9,6 +11,7 @@ public enum KycActorType
     SYSTEM
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum InfoRequestStatus
 {
     OPEN,
