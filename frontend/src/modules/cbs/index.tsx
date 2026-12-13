@@ -1,8 +1,6 @@
-import { useTranslation } from 'react-i18next';
-import { ModulePlaceholder } from '../placeholders';
-export function CbsHomePage() { const { t } = useTranslation(); return <ModulePlaceholder title={t('nav.home')} folderPath="frontend/src/modules/cbs/" />; }
-export function CbsPaymentsPage() { const { t } = useTranslation(); return <ModulePlaceholder title={t('nav.payments')} folderPath="frontend/src/modules/cbs/" />; }
-export function CbsApprovalsPage() { const { t } = useTranslation(); return <ModulePlaceholder title={t('more.approvals')} folderPath="frontend/src/modules/cbs/" backTo="/app/more" />; }
-export function CbsMandatesPage() { const { t } = useTranslation(); return <ModulePlaceholder title={t('more.mandates')} folderPath="frontend/src/modules/cbs/" backTo="/app/more" />; }
-export function CbsBeneficiariesPage() { const { t } = useTranslation(); return <ModulePlaceholder title={t('more.beneficiaries')} folderPath="frontend/src/modules/cbs/" backTo="/app/more" />; }
-export function CbsAccountsBackofficePage() { const { t } = useTranslation(); return <ModulePlaceholder title={t('backoffice.accounts')} folderPath="frontend/src/modules/cbs/" />; }
+// CBS + Payments screens (spec §8.7). The export names are the ones App.tsx already routes to.
+export { AccountsPage as CbsHomePage } from './AccountsPage';                       // W-CBS-02, 03, 04
+export { TransferPage as CbsPaymentsPage } from './TransferPage';                    // W-CBS-05, 06
+export { BeneficiariesPage as CbsBeneficiariesPage } from './BeneficiariesPage';     // W-CBS-07
+export { ApprovalsPage as CbsApprovalsPage, MandatesPage as CbsMandatesPage } from './CompanyPages'; // W-CBS-08, 09
+export { AccountsBackofficePage as CbsAccountsBackofficePage } from './AccountsBackofficePage';     // W-CBS-10
