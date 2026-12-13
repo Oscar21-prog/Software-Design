@@ -9,7 +9,8 @@ public static class Iban
     /// <summary>Bank code used in the bank's own IBANs (LTkk BBBBB AAAAAAAAAAA).</summary>
     public const string BankCode = "70000";
 
-    // IBAN length per country (SEPA countries and common SWIFT destinations).
+    // IBAN length per country (SEPA countries and common SWIFT destinations). IR is listed so a payment to a
+    // high-risk country (AML rule R3, AmlConfig high-risk list KP and IR) reaches AML screening; KP has no IBAN.
     private static readonly Dictionary<string, int> Lengths = new()
     {
         ["AD"] = 24, ["AT"] = 20, ["BE"] = 16, ["BG"] = 22, ["CH"] = 21, ["CY"] = 28, ["CZ"] = 24,
@@ -18,7 +19,7 @@ public static class Iban
         ["LI"] = 21, ["LT"] = 20, ["LU"] = 20, ["LV"] = 21, ["MC"] = 27, ["MT"] = 31, ["NL"] = 18,
         ["NO"] = 15, ["PL"] = 28, ["PT"] = 25, ["RO"] = 24, ["SE"] = 24, ["SI"] = 19, ["SK"] = 24,
         ["SM"] = 27, ["VA"] = 22, ["AE"] = 23, ["GE"] = 22, ["IL"] = 23, ["SA"] = 24, ["TR"] = 26,
-        ["UA"] = 29
+        ["UA"] = 29, ["IR"] = 26
     };
 
     /// <summary>Creates "LT" + 2 check digits + bank code + 11 account digits (20 characters).</summary>

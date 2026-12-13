@@ -21,6 +21,7 @@ public sealed class IbanTests
     [InlineData("DE89370400440532013000")]
     [InlineData("LT12 1000 0111 0100 1000")]
     [InlineData("GB29NWBK60161331926819")]
+    [InlineData("IR710570029971601460641001")] // high-risk country (AML R3) must still be a valid destination
     public void BR01_KnownValidIbans_AreAccepted(string iban) =>
         Iban.IsValid(iban).Should().BeTrue();
 
