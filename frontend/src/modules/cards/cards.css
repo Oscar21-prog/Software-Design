@@ -1,0 +1,164 @@
+.cards-page,
+.cards-section {
+  display: grid;
+  gap: 1rem;
+}
+
+.cards-intro {
+  border-left: 4px solid var(--ink);
+}
+
+.cards-intro p {
+  margin: .35rem 0 0;
+  color: var(--muted);
+}
+
+.cards-muted {
+  color: var(--muted);
+  font-size: .875rem;
+}
+
+.cards-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
+  gap: .65rem;
+}
+
+.cards-summary-item {
+  display: grid;
+  gap: .25rem;
+  padding: .8rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.cards-summary-item span {
+  color: var(--muted);
+  font-size: .78rem;
+}
+
+.cards-summary-item strong {
+  font-size: 1.05rem;
+}
+
+.cards-grid,
+.cards-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: .75rem;
+}
+
+.cards-list-item {
+  padding: 0;
+  overflow: hidden;
+}
+
+.cards-card-select {
+  display: block;
+  width: 100%;
+  padding: 1rem;
+  color: inherit;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.cards-card-select:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: -3px;
+}
+
+.cards-card-topline,
+.cards-card-bottomline,
+.cards-section-heading,
+.cards-row-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .65rem;
+}
+
+.cards-card-bottomline {
+  margin-top: .75rem;
+  color: var(--muted);
+  font-size: .85rem;
+}
+
+.cards-number {
+  margin-top: 1rem;
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: .12em;
+}
+
+.cards-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  padding: 0 1rem 1rem;
+}
+
+.cards-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+  gap: .65rem;
+  margin: .75rem 0 1rem;
+}
+
+.cards-detail-value {
+  display: grid;
+  gap: .3rem;
+  padding: .7rem;
+  background: #f9fafb;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.cards-detail-value span {
+  color: var(--muted);
+  font-size: .78rem;
+}
+
+.cards-form-card {
+  margin: 0;
+}
+
+.cards-form-card h2,
+.cards-detail-panel h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.cards-form-card p,
+.cards-detail-panel p {
+  color: var(--muted);
+  font-size: .875rem;
+}
+
+.cards-form-card .eb-btn {
+  width: 100%;
+}
+
+.cards-inline-form {
+  display: flex;
+  align-items: end;
+  gap: .65rem;
+}
+
+.cards-inline-form .eb-field {
+  flex: 1;
+  min-width: 0;
+}
+
+@media (max-width: 480px) {
+  .cards-card-actions .eb-btn {
+    flex: 1;
+  }
+
+  .cards-inline-form {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}

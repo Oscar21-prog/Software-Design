@@ -1,0 +1,158 @@
+.loans-page,
+.loans-section {
+  display: grid;
+  gap: 1rem;
+}
+
+.loans-intro {
+  border-left: 4px solid var(--ink);
+}
+
+.loans-intro p,
+.loans-muted {
+  margin: .35rem 0 0;
+  color: var(--muted);
+  font-size: .875rem;
+}
+
+.loans-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(240px, .8fr);
+  gap: .85rem;
+  align-items: start;
+}
+
+.loans-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 .75rem;
+}
+
+.loans-card {
+  margin: 0;
+}
+
+.loans-card h2,
+.loans-card h3 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.loans-card .eb-btn {
+  width: 100%;
+}
+
+.loans-estimate {
+  display: grid;
+  gap: .75rem;
+  padding: 1rem;
+  background: #f9fafb;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.loans-estimate-item {
+  display: grid;
+  gap: .25rem;
+}
+
+.loans-estimate-item span {
+  color: var(--muted);
+  font-size: .8rem;
+}
+
+.loans-estimate-item strong {
+  font-size: 1.1rem;
+}
+
+.loans-application-list {
+  display: grid;
+  gap: .65rem;
+}
+
+.loans-application-item {
+  margin: 0;
+}
+
+.loans-application-heading,
+.loans-loan-heading,
+.loans-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .65rem;
+}
+
+.loans-loan-button {
+  display: block;
+  width: 100%;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.loans-loan-button:hover {
+  border-color: var(--ink);
+}
+
+.loans-schedule {
+  display: grid;
+  gap: .5rem;
+  margin-top: .75rem;
+}
+
+.loans-schedule-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: .3rem .75rem;
+  padding: .7rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.loans-schedule-row span {
+  color: var(--muted);
+  font-size: .8rem;
+}
+
+.loans-offer-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .6rem;
+}
+
+.loans-offer-actions .eb-btn {
+  width: 100%;
+}
+
+.loans-review-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .6rem;
+}
+
+.loans-review-item {
+  padding: 1rem;
+  margin: 0;
+}
+
+.loans-review-item .eb-field {
+  margin-top: .75rem;
+}
+
+@media (max-width: 640px) {
+  .loans-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 420px) {
+  .loans-form-grid,
+  .loans-review-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .loans-offer-actions {
+    grid-template-columns: 1fr;
+  }
+}
