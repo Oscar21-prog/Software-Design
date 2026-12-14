@@ -7,6 +7,7 @@ const amlEn = {
     tabNew: 'New',
     tabInCase: 'In case',
     tabClosed: 'Closed',
+    searchLabel: 'Search',
     searchPlaceholder: 'Search by customer name, IBAN or alert ID...',
     ruleFilter: 'Rule',
     allRules: 'All rules',
@@ -118,6 +119,7 @@ const amlLt = {
     tabNew: 'Nauji',
     tabInCase: 'Byloje',
     tabClosed: 'Uždaryti',
+    searchLabel: 'Paieška',
     searchPlaceholder: 'Ieškoti pagal kliento vardą, IBAN arba įspėjimo ID...',
     ruleFilter: 'Taisyklė',
     allRules: 'Visos taisyklės',
@@ -223,7 +225,7 @@ const amlLt = {
 };
 
 export function ensureAmlTranslations() {
-  if (!i18n.hasResourceBundle('EN', 'translation') || !i18n.exists('amlMod.queueTitle')) {
+  if (!i18n.hasResourceBundle('EN', 'translation') || !i18n.exists('amlMod.searchLabel')) {
     i18n.addResourceBundle('EN', 'translation', amlEn, true, true);
     i18n.addResourceBundle('LT', 'translation', amlLt, true, true);
   }
